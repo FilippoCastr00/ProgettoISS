@@ -9,11 +9,15 @@ import com.badlogic.gdx.utils.ScreenUtils;
 public class Main extends ApplicationAdapter {
     private SpriteBatch batch;
     private Texture image;
+    private AudioManager audioManager;
 
     @Override
     public void create() {
         batch = new SpriteBatch();
         image = new Texture("libgdx.png");
+
+        audioManager = AudioManager.getInstance();
+        audioManager.playMusic("audio/ambience.ogg");
     }
 
     @Override
@@ -28,5 +32,6 @@ public class Main extends ApplicationAdapter {
     public void dispose() {
         batch.dispose();
         image.dispose();
+        audioManager.dispose();
     }
 }
