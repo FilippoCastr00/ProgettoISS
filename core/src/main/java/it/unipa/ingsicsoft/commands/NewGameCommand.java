@@ -1,9 +1,11 @@
 package it.unipa.ingsicsoft.commands;
 
-public class NewGameCommand implements Command {
-    private final Game game;
+import it.unipa.ingsicsoft.Main;
 
-    public NewGameCommand(Game game) {
+public class NewGameCommand implements Command {
+    private final Main game;
+
+    public NewGameCommand(Main game) {
         this.game = game;
     }
 

@@ -1,9 +1,17 @@
-package it.unipa.ingsicsoft;
+package it.unipa.ingsicsoft.screens.states;
+
+import it.unipa.ingsicsoft.Main;
+import it.unipa.ingsicsoft.commands.ContinueCommand;
+import it.unipa.ingsicsoft.commands.CreditsCommand;
+import it.unipa.ingsicsoft.commands.ExitCommand;
+import it.unipa.ingsicsoft.commands.NewGameCommand;
+import it.unipa.ingsicsoft.commands.SettingsCommand;
+import it.unipa.ingsicsoft.screens.Menu;
 
 public class MainMenuState implements MenuState {
     @Override
     public void enter(Menu menu) {
-        Game game = menu.getGameReceiver();
+        Main game = menu.getGameReceiver();
 
         menu.addMenuButton("Nuova Partita", new NewGameCommand(game));
         menu.addMenuButton("Continua", new ContinueCommand(game));

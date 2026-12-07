@@ -1,4 +1,4 @@
-package it.unipa.ingsicsoft;
+package it.unipa.ingsicsoft.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.ScreenAdapter;
@@ -16,41 +16,44 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Scaling;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import it.unipa.ingsicsoft.Main;
+import it.unipa.ingsicsoft.commands.Command;
+import it.unipa.ingsicsoft.screens.states.MainMenuState;
+import it.unipa.ingsicsoft.screens.states.MenuState;
 
 public class Menu extends ScreenAdapter {
     private static final float VIRTUAL_WIDTH = 1280f;
     private static final float VIRTUAL_HEIGHT = 720f;
 
-    private final Game gameReceiver;
+    private final Main gameReceiver;
+    private final Array<Texture> generatedTextures = new Array<>();
     private Stage stage;
     private Skin skin;
     private Table rootTable;
     private Texture backgroundTexture;
     private MenuState currentState;
 
-    public Menu(Game gameReceiver) {
+    public Menu(Main gameReceiver) {
         this.gameReceiver = gameReceiver;
     }
 
     @Override
     public void show() {
-        // FitViewport keeps proportions consistent across window sizes
         stage = new Stage(new FitViewport(VIRTUAL_WIDTH, VIRTUAL_HEIGHT));
         Gdx.input.setInputProcessor(stage);
 
         skin = createStyledSkin();
 
-        // Background layer
         backgroundTexture = loadOrGenerateBackground();
         Image bgImage = new Image(backgroundTexture);
         bgImage.setFillParent(true);
         bgImage.setScaling(Scaling.fill);
         stage.addActor(bgImage);
 
-        // Foreground UI table
         rootTable = new Table();
         rootTable.setFillParent(true);
         stage.addActor(rootTable);
@@ -62,7 +65,6 @@ public class Menu extends ScreenAdapter {
         this.currentState = newState;
         rootTable.clear();
 
-        // Game title header shared across menu states
         Label titleLabel = new Label("PROGETTO ISS", skin, "title");
         rootTable.add(titleLabel).padBottom(40f).row();
 
@@ -85,7 +87,7 @@ public class Menu extends ScreenAdapter {
         return button;
     }
 
-    public Game getGameReceiver() {
+    public Main getGameReceiver() {
         return gameReceiver;
     }
 
@@ -114,7 +116,6 @@ public class Menu extends ScreenAdapter {
 
     @Override
     public void hide() {
-        // Leave input processor clean when switching screens
         Gdx.input.setInputProcessor(null);
     }
 
@@ -132,10 +133,12 @@ public class Menu extends ScreenAdapter {
             backgroundTexture.dispose();
             backgroundTexture = null;
         }
+        for (Texture tex : generatedTextures) {
+            tex.dispose();
+        }
+        generatedTextures.clear();
     }
-    /**
-     * Loads assets/menu_bg.png if available, otherwise generates a dark vertical gradient.
-     */
+
     private Texture loadOrGenerateBackground() {
         if (Gdx.files.internal("menu_bg.png").exists()) {
             return new Texture(Gdx.files.internal("menu_bg.png"));
@@ -158,9 +161,6 @@ public class Menu extends ScreenAdapter {
         return tex;
     }
 
-    /**
-     * Builds a clean procedural Skin with bordered button states and scaled fonts.
-     */
     private Skin createStyledSkin() {
         Skin s = new Skin();
 
@@ -190,9 +190,6 @@ public class Menu extends ScreenAdapter {
         return s;
     }
 
-    /**
-     * Generates a bordered rectangle drawable without needing external UI atlases.
-     */
     private TextureRegionDrawable createBorderedDrawable(Color fill, Color border) {
         int w = 64;
         int h = 32;
@@ -204,6 +201,7 @@ public class Menu extends ScreenAdapter {
         pm.fillRectangle(b, b, w - 2 * b, h - 2 * b);
         Texture tex = new Texture(pm);
         pm.dispose();
+        generatedTextures.add(tex);
         return new TextureRegionDrawable(new TextureRegion(tex));
     }
 }

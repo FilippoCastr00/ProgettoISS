@@ -1,12 +1,14 @@
 package it.unipa.ingsicsoft;
-package it.unipa.ingsicsoft.audio;
-package it.unipa.ingsicsoft.screens;
-package it.unipa.ingsicsoft.commands;
 
+import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
+import com.badlogic.gdx.Screen;
+import it.unipa.ingsicsoft.audio.AudioManager;
+import it.unipa.ingsicsoft.screens.GameScreen;
+import it.unipa.ingsicsoft.screens.Menu;
 
-public class Main extends com.badlogic.gdx.Game {
+public class Main extends Game {
     private AudioManager audioManager;
     private Preferences saveData;
 
@@ -16,8 +18,6 @@ public class Main extends com.badlogic.gdx.Game {
         audioManager.playMusic("audio/ambience.ogg");
 
         saveData = Gdx.app.getPreferences("ingsicsoft_save");
-
-        // Open the main menu screen at startup
         setScreen(new Menu(this));
     }
 
@@ -54,8 +54,8 @@ public class Main extends com.badlogic.gdx.Game {
     }
 
     @Override
-    public void setScreen(com.badlogic.gdx.Screen screen) {
-        com.badlogic.gdx.Screen oldScreen = getScreen();
+    public void setScreen(Screen screen) {
+        Screen oldScreen = getScreen();
         super.setScreen(screen);
         if (oldScreen != null) {
             oldScreen.dispose();
@@ -67,6 +67,8 @@ public class Main extends com.badlogic.gdx.Game {
         if (getScreen() != null) {
             getScreen().dispose();
         }
-        audioManager.dispose();
+        if (audioManager != null) {
+            audioManager.dispose();
+        }
     }
 }

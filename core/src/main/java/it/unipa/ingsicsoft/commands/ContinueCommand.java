@@ -1,9 +1,11 @@
 package it.unipa.ingsicsoft.commands;
 
-public class ContinueCommand implements Command {
-    private final Game game;
+import it.unipa.ingsicsoft.Main;
 
-    public ContinueCommand(Game game) {
+public class ContinueCommand implements Command {
+    private final Main game;
+
+    public ContinueCommand(Main game) {
         this.game = game;
     }
 

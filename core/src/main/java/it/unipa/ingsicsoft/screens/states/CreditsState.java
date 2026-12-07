@@ -1,7 +1,9 @@
-package it.unipa.ingsicsoft;
+package it.unipa.ingsicsoft.screens.states;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import it.unipa.ingsicsoft.commands.BackToMainMenuCommand;
+import it.unipa.ingsicsoft.screens.Menu;
 
 public class CreditsState implements MenuState {
     @Override
