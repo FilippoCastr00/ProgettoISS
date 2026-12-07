@@ -1,4 +1,7 @@
 package it.unipa.ingsicsoft;
+package it.unipa.ingsicsoft.audio;
+package it.unipa.ingsicsoft.screens;
+package it.unipa.ingsicsoft.commands;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
