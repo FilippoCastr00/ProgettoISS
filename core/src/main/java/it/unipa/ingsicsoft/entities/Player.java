@@ -5,9 +5,10 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Vector2;
+import it.unipa.ingsicsoft.screens.DepthRenderable;
 
-public class Player {
-    private static final float DEFAULT_SIZE = 32f;
+public class Player implements DepthRenderable {
+    public static final float DEFAULT_SIZE = 32f;
     private static final float DEFAULT_SPEED = 240f;
 
     private final Vector2 position;
@@ -27,6 +28,14 @@ public class Player {
         return position;
     }
 
+    public float getCenterX() {
+        return position.x + DEFAULT_SIZE / 2f;
+    }
+
+    public float getCenterY() {
+        return position.y + DEFAULT_SIZE / 2f;
+    }
+
     public float getSpeed() {
         return speed;
     }
@@ -43,6 +52,12 @@ public class Player {
         // Aggiornamenti logici del player per frame
     }
 
+    @Override
+    public float getDepthY() {
+        return position.y;
+    }
+
+    @Override
     public void render(SpriteBatch batch) {
         batch.draw(texture, position.x, position.y, DEFAULT_SIZE, DEFAULT_SIZE);
     }
