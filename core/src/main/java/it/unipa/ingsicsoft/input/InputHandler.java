@@ -1,0 +1,43 @@
+package it.unipa.ingsicsoft.input;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import it.unipa.ingsicsoft.entities.Player;
+
+public class InputHandler {
+    private final Player player;
+
+    public InputHandler(Player player) {
+        this.player = player;
+    }
+
+    public void handleInput(float delta) {
+        if (player == null) return;
+
+        float dx = 0f;
+        float dy = 0f;
+
+        if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) {
+            dx -= 1f;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) {
+            dx += 1f;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.W) || Gdx.input.isKeyPressed(Input.Keys.UP)) {
+            dy += 1f;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.S) || Gdx.input.isKeyPressed(Input.Keys.DOWN)) {
+            dy -= 1f;
+        }
+
+        // Normalizza la diagonale così in diagonale non vai più veloce
+        if (dx != 0f && dy != 0f) {
+            float invSqrt2 = 0.70710678f;
+            dx *= invSqrt2;
+            dy *= invSqrt2;
+        }
+
+        float speed = player.getSpeed();
+        player.move(dx * speed * delta, dy * speed * delta);
+    }
+}

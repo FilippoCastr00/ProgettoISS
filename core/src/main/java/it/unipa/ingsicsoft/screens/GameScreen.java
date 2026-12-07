@@ -7,12 +7,13 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.ScreenUtils;
 import it.unipa.ingsicsoft.Main;
 import it.unipa.ingsicsoft.entities.Player;
+import it.unipa.ingsicsoft.input.InputHandler;
 
 public class GameScreen extends ScreenAdapter {
     private final Main main;
     private SpriteBatch batch;
     private Player player;
-    // private InputHandler inputHandler;
+    private InputHandler inputHandler;
 
     public GameScreen(Main main, boolean loadFromSave) {
         this.main = main;
@@ -23,7 +24,7 @@ public class GameScreen extends ScreenAdapter {
             startY = main.getSaveData().getFloat("playerY", 210f);
         }
         this.player = new Player(startX, startY);
-        // this.inputHandler = new InputHandler(player);
+        this.inputHandler = new InputHandler(player);
     }
 
     @Override
@@ -40,7 +41,7 @@ public class GameScreen extends ScreenAdapter {
             return;
         }
 
-        // if (inputHandler != null) inputHandler.handleInput();
+        inputHandler.handleInput(delta);
         player.update(delta);
 
         batch.begin();
