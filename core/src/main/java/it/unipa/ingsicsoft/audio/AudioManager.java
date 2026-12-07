@@ -1,4 +1,4 @@
-package it.unipa.ingsicsoft;
+package it.unipa.ingsicsoft.audio;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.audio.Music;
