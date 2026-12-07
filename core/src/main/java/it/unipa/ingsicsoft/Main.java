@@ -3,7 +3,7 @@ package it.unipa.ingsicsoft;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
 
-public class Game extends com.badlogic.gdx.Game {
+public class Main extends com.badlogic.gdx.Game {
     private AudioManager audioManager;
     private Preferences saveData;
 
