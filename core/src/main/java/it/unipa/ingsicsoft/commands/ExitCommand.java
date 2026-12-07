@@ -1,4 +1,4 @@
-package it.unipa.ingsicsoft;
+package it.unipa.ingsicsoft.commands;
 
 import com.badlogic.gdx.Gdx;
 

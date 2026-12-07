@@ -1,4 +1,4 @@
-package it.unipa.ingsicsoft;
+package it.unipa.ingsicsoft.commands;
 
 public class BackToMainMenuCommand implements Command {
     private final Menu menu;
