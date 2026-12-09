@@ -69,7 +69,7 @@ public class Menu extends ScreenAdapter {
         rootTable.clear();
         keyboardNavigator.clear();
 
-        Label titleLabel = new Label("PROGETTO ISS", skin, "title");
+        Label titleLabel = new Label("Xeno-Mess", skin, "title");
         rootTable.add(titleLabel).padBottom(40f).row();
 
         if (currentState != null) {
