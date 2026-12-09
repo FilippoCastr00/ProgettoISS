@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
@@ -22,14 +23,16 @@ import it.unipa.ingsicsoft.entities.Player;
 import it.unipa.ingsicsoft.input.InputHandler;
 import it.unipa.ingsicsoft.screens.ui.PauseMenu;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 
 public class GameScreen extends ScreenAdapter {
     private static final float WORLD_WIDTH  = 1280f;
     private static final float WORLD_HEIGHT = 720f;
     private static final float GRID_STEP    = 64f;
 
-    // Gli oggetti con y piu' alta sono "dietro", quindi vanno disegnati prima
+    // Higher Y objects are "behind", so they are drawn first
     private static final Comparator<DepthRenderable> DEPTH_ORDER =
             (a, b) -> Float.compare(b.getDepthY(), a.getDepthY());
 
@@ -37,6 +40,9 @@ public class GameScreen extends ScreenAdapter {
     private final Player player;
     private final InputHandler inputHandler;
     private final Array<DepthRenderable> renderables = new Array<>();
+    
+    // --- Physics variables ---
+    private final List<Rectangle> collisionObstacles = new ArrayList<>();
 
     private OrthographicCamera camera;
     private Viewport viewport;
@@ -55,7 +61,9 @@ public class GameScreen extends ScreenAdapter {
             startX = main.getSaveData().getFloat("playerX", 140f);
             startY = main.getSaveData().getFloat("playerY", 210f);
         }
-        this.player = new Player(startX, startY);
+        
+        // Pass the collision obstacles list to the Player
+        this.player = new Player(startX, startY, collisionObstacles);
         this.inputHandler = new InputHandler(player);
     }
 
@@ -71,8 +79,13 @@ public class GameScreen extends ScreenAdapter {
         propTexture = solidTexture(Color.CORAL);
         dimOverlay = solidTexture(new Color(0f, 0f, 0f, 0.55f));
 
+        // Clear both lists to avoid duplicates if the screen is recreated
         renderables.clear();
+        collisionObstacles.clear();
+
         renderables.add(player);
+        
+        // Add static props (this populates both visual and physical lists)
         addStaticProp(220f, 240f, 48f, 48f);
         addStaticProp(80f, 160f, 48f, 48f);
 
@@ -92,10 +105,14 @@ public class GameScreen extends ScreenAdapter {
     }
 
     private void addStaticProp(final float x, final float y, final float w, final float h) {
+        // 1. Add to the visual list for rendering
         renderables.add(new DepthRenderable() {
             @Override public float getDepthY() { return y; }
             @Override public void render(SpriteBatch sb) { sb.draw(propTexture, x, y, w, h); }
         });
+        
+        // 2. Add to the physical list for collision detection
+        collisionObstacles.add(new Rectangle(x, y, w, h));
     }
 
     @Override
@@ -132,7 +149,7 @@ public class GameScreen extends ScreenAdapter {
             item.render(batch);
         }
         if (paused) {
-            // l'overlay segue la camera, cosi' copre sempre tutto lo schermo
+            // The overlay follows the camera, so it always covers the screen
             float w = viewport.getWorldWidth();
             float h = viewport.getWorldHeight();
             batch.draw(dimOverlay, camera.position.x - w / 2f, camera.position.y - h / 2f, w, h);
@@ -172,7 +189,7 @@ public class GameScreen extends ScreenAdapter {
         shapeRenderer.end();
     }
 
-    // --- Pausa ---
+    // --- Pause ---
 
     public void openPauseMenu() {
         paused = true;
@@ -200,14 +217,14 @@ public class GameScreen extends ScreenAdapter {
         pauseMenu.setOnCancel(this::rebuildMainPauseMenu);
     }
 
-    // --- Azioni ---
+    // --- Actions ---
 
     public void saveCurrentGame() {
         main.getSaveData().putBoolean("hasSave", true);
         main.getSaveData().putFloat("playerX", player.getPosition().x);
         main.getSaveData().putFloat("playerY", player.getPosition().y);
         main.getSaveData().flush();
-        Gdx.app.log("Game", "Partita salvata.");
+        Gdx.app.log("Game", "Game saved.");
     }
 
     public void saveAndReturnToMenu() {
