@@ -21,23 +21,27 @@ import it.unipa.ingsicsoft.commands.SaveCommand;
 import it.unipa.ingsicsoft.entities.Player;
 import it.unipa.ingsicsoft.input.InputHandler;
 import it.unipa.ingsicsoft.screens.ui.PauseMenu;
+
 import java.util.Comparator;
 
 public class GameScreen extends ScreenAdapter {
-    private static final float VIRTUAL_WIDTH  = 1280f;
-    private static final float VIRTUAL_HEIGHT = 720f;
-    private static final float WORLD_WIDTH    = 1280f;
-    private static final float WORLD_HEIGHT   = 720f;
-    private static final float GRID_STEP      = 64f;
+    private static final float WORLD_WIDTH  = 1280f;
+    private static final float WORLD_HEIGHT = 720f;
+    private static final float GRID_STEP    = 64f;
+
+    // Gli oggetti con y piu' alta sono "dietro", quindi vanno disegnati prima
+    private static final Comparator<DepthRenderable> DEPTH_ORDER =
+            (a, b) -> Float.compare(b.getDepthY(), a.getDepthY());
 
     private final Main main;
+    private final Player player;
+    private final InputHandler inputHandler;
+    private final Array<DepthRenderable> renderables = new Array<>();
+
     private OrthographicCamera camera;
     private Viewport viewport;
     private SpriteBatch batch;
     private ShapeRenderer shapeRenderer;
-    private Player player;
-    private InputHandler inputHandler;
-    private final Array<DepthRenderable> renderables = new Array<>();
     private Texture propTexture;
 
     private PauseMenu pauseMenu;
@@ -64,30 +68,30 @@ public class GameScreen extends ScreenAdapter {
         camera.position.set(player.getCenterX(), player.getCenterY(), 0f);
         camera.update();
 
-        Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        pm.setColor(Color.CORAL);
-        pm.fill();
-        propTexture = new Texture(pm);
-        pm.dispose();
+        propTexture = solidTexture(Color.CORAL);
+        dimOverlay = solidTexture(new Color(0f, 0f, 0f, 0.55f));
 
         renderables.clear();
         renderables.add(player);
         addStaticProp(220f, 240f, 48f, 48f);
         addStaticProp(80f, 160f, 48f, 48f);
 
-        pauseMenu = new PauseMenu(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-
-        Pixmap dimPm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        dimPm.setColor(new Color(0f, 0f, 0f, 0.55f));
-        dimPm.fill();
-        dimOverlay = new Texture(dimPm);
-        dimPm.dispose();
+        pauseMenu = new PauseMenu(WORLD_WIDTH, WORLD_HEIGHT);
 
         paused = false;
         Gdx.input.setInputProcessor(null);
     }
 
-    private void addStaticProp(float x, float y, float w, float h) {
+    private Texture solidTexture(Color color) {
+        Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+        pm.setColor(color);
+        pm.fill();
+        Texture tex = new Texture(pm);
+        pm.dispose();
+        return tex;
+    }
+
+    private void addStaticProp(final float x, final float y, final float w, final float h) {
         renderables.add(new DepthRenderable() {
             @Override public float getDepthY() { return y; }
             @Override public void render(SpriteBatch sb) { sb.draw(propTexture, x, y, w, h); }
@@ -116,10 +120,11 @@ public class GameScreen extends ScreenAdapter {
         camera.update();
 
         ScreenUtils.clear(0.1f, 0.14f, 0.12f, 1f);
+        viewport.apply();
 
         renderWorldGrid();
 
-        renderables.sort(Comparator.comparingDouble(DepthRenderable::getDepthY).reversed());
+        renderables.sort(DEPTH_ORDER);
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
@@ -127,7 +132,10 @@ public class GameScreen extends ScreenAdapter {
             item.render(batch);
         }
         if (paused) {
-            batch.draw(dimOverlay, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+            // l'overlay segue la camera, cosi' copre sempre tutto lo schermo
+            float w = viewport.getWorldWidth();
+            float h = viewport.getWorldHeight();
+            batch.draw(dimOverlay, camera.position.x - w / 2f, camera.position.y - h / 2f, w, h);
         }
         batch.end();
 
@@ -184,10 +192,12 @@ public class GameScreen extends ScreenAdapter {
             new PauseSettingsCommand(this),
             new PauseBackToMainCommand(this)
         );
+        pauseMenu.setOnCancel(this::closePauseMenu);
     }
 
     public void openPauseSettings() {
         pauseMenu.buildSettings(this::rebuildMainPauseMenu);
+        pauseMenu.setOnCancel(this::rebuildMainPauseMenu);
     }
 
     // --- Azioni ---
@@ -198,18 +208,6 @@ public class GameScreen extends ScreenAdapter {
         main.getSaveData().putFloat("playerY", player.getPosition().y);
         main.getSaveData().flush();
         Gdx.app.log("Game", "Partita salvata.");
-    }
-
-    public void loadFromSaveSlot() {
-        if (main.getSaveData().getBoolean("hasSave", false)) {
-            player.getPosition().set(
-                main.getSaveData().getFloat("playerX", 140f),
-                main.getSaveData().getFloat("playerY", 210f)
-            );
-            Gdx.app.log("Game", "Partita caricata.");
-        } else {
-            Gdx.app.log("Game", "Nessun salvataggio disponibile.");
-        }
     }
 
     public void saveAndReturnToMenu() {

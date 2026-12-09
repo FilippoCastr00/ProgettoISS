@@ -21,30 +21,22 @@ public class Main extends Game {
         setScreen(new Menu(this));
     }
 
-    /**
-     * Receiver action invoked by NewGameCommand.
-     */
+    /** Invocato da NewGameCommand. */
     public void startNewGame() {
         saveData.clear();
         saveData.flush();
         setScreen(new GameScreen(this, false));
     }
 
-    /**
-     * Receiver action invoked by ContinueCommand.
-     */
+    /** Invocato da ContinueCommand. */
     public void loadGame() {
-        boolean hasSave = saveData.getBoolean("hasSave", false);
-        if (hasSave) {
+        if (saveData.getBoolean("hasSave", false)) {
             setScreen(new GameScreen(this, true));
         } else {
-            Gdx.app.log("Game", "No saved game found.");
+            Gdx.app.log("Game", "Nessun salvataggio trovato.");
         }
     }
 
-    /**
-     * Returns control back to the main menu screen.
-     */
     public void returnToMenu() {
         setScreen(new Menu(this));
     }
@@ -53,12 +45,18 @@ public class Main extends Game {
         return saveData;
     }
 
+    /**
+     * Il dispose della vecchia schermata viene rimandato al frame successivo:
+     * setScreen() puo' essere chiamato dall'interno di render() o di un
+     * listener della schermata stessa, che non deve essere distrutta mentre
+     * sta ancora girando.
+     */
     @Override
     public void setScreen(Screen screen) {
-        Screen oldScreen = getScreen();
+        final Screen oldScreen = getScreen();
         super.setScreen(screen);
-        if (oldScreen != null) {
-            oldScreen.dispose();
+        if (oldScreen != null && oldScreen != screen) {
+            Gdx.app.postRunnable(oldScreen::dispose);
         }
     }
 

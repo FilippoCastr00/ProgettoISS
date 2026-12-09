@@ -8,7 +8,7 @@ import com.badlogic.gdx.math.Vector2;
 import it.unipa.ingsicsoft.screens.DepthRenderable;
 
 public class Player implements DepthRenderable {
-    public static final float DEFAULT_SIZE = 32f;
+    private static final float DEFAULT_SIZE = 32f;
     private static final float DEFAULT_SPEED = 240f;
 
     private final Vector2 position;
@@ -24,45 +24,23 @@ public class Player implements DepthRenderable {
         pm.dispose();
     }
 
-    public Vector2 getPosition() {
-        return position;
-    }
+    public Vector2 getPosition() { return position; }
+    public float getCenterX() { return position.x + DEFAULT_SIZE / 2f; }
+    public float getCenterY() { return position.y + DEFAULT_SIZE / 2f; }
 
-    public float getCenterX() {
-        return position.x + DEFAULT_SIZE / 2f;
-    }
+    public float getSpeed() { return speed; }
+    public void setSpeed(float speed) { this.speed = Math.max(0f, speed); }
 
-    public float getCenterY() {
-        return position.y + DEFAULT_SIZE / 2f;
-    }
-
-    public float getSpeed() {
-        return speed;
-    }
-
-    public void setSpeed(float speed) {
-        this.speed = Math.max(0f, speed);
-    }
-
-    public void move(float dx, float dy) {
-        position.add(dx, dy);
-    }
-
-    public void update(float delta) {
-        // Aggiornamenti logici del player per frame
-    }
+    public void move(float dx, float dy) { position.add(dx, dy); }
+    public void update(float delta) { }
 
     @Override
-    public float getDepthY() {
-        return position.y;
-    }
+    public float getDepthY() { return position.y; }
 
     @Override
     public void render(SpriteBatch batch) {
         batch.draw(texture, position.x, position.y, DEFAULT_SIZE, DEFAULT_SIZE);
     }
 
-    public void dispose() {
-        texture.dispose();
-    }
+    public void dispose() { texture.dispose(); }
 }

@@ -35,9 +35,11 @@ public class PauseMenu {
     private final Skin skin;
     private final Table rootTable;
     private final Array<Texture> generatedTextures = new Array<>();
+    private KeyboardNavigator keyboardNavigator;
 
     public PauseMenu(float virtualWidth, float virtualHeight) {
         stage = new Stage(new FitViewport(virtualWidth, virtualHeight));
+        keyboardNavigator = new KeyboardNavigator(stage);
         skin = createSkin();
         rootTable = new Table();
         rootTable.setFillParent(true);
@@ -47,11 +49,17 @@ public class PauseMenu {
 
     public Stage getStage() { return stage; }
 
+    public void setOnCancel(Runnable r) {
+    if (keyboardNavigator != null) keyboardNavigator.setOnCancel(r);
+}
+
     public void resize(int width, int height) {
         stage.getViewport().update(width, height, true);
     }
 
     public void buildMain(Command resume, Command save, Command settings, Command backToMain) {
+
+        keyboardNavigator.clear();
         Table panel = newPanel("PAUSA");
 
         addMenuButton(panel, "Riprendi", resume, "primary");
@@ -64,6 +72,7 @@ public class PauseMenu {
     }
 
     public void buildSettings(Command back) {
+        keyboardNavigator.clear();
         Table panel = newPanel("IMPOSTAZIONI");
 
         panel.add(new Label("(Audio / Video)", skin, "default")).padBottom(16f).row();
@@ -88,20 +97,22 @@ public class PauseMenu {
     }
 
     private void addMenuButton(Table panel, String label, final Command cmd, String style) {
-        TextButton button = new TextButton(label, skin, style);
-        button.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                if (cmd != null) cmd.execute();
-            }
-        });
-        panel.add(button).width(BUTTON_WIDTH).height(BUTTON_HEIGHT).pad(6f).row();
-    }
+    TextButton button = new TextButton(label, skin, style);
+    button.addListener(new ClickListener() {
+        @Override public void clicked(InputEvent event, float x, float y) {
+            if (cmd != null) cmd.execute();
+        }
+    });
+    panel.add(button).width(BUTTON_WIDTH).height(BUTTON_HEIGHT).pad(6f).row();
+    keyboardNavigator.addButton(button, cmd);   // <-- due argomenti
+}
 
     private void addHint(Table panel, String text) {
         panel.add(new Label(text, skin, "hint")).padTop(14f).row();
     }
 
     public void actAndDraw(float delta) {
+        keyboardNavigator.update();
         stage.act(delta);
         stage.draw();
     }
@@ -111,6 +122,7 @@ public class PauseMenu {
         skin.dispose();
         for (Texture t : generatedTextures) t.dispose();
         generatedTextures.clear();
+        keyboardNavigator = null;
     }
 
     // --- Skin ---
@@ -142,6 +154,12 @@ public class PauseMenu {
         normal.up   = createButtonDrawable(new Color(0.24f, 0.19f, 0.30f, 1f), new Color(0.14f, 0.11f, 0.19f, 1f), GOLD_DIM);
         normal.over = createButtonDrawable(new Color(0.42f, 0.30f, 0.45f, 1f), new Color(0.26f, 0.18f, 0.30f, 1f), GOLD_LIGHT);
         normal.down = createButtonDrawable(new Color(0.12f, 0.10f, 0.16f, 1f), new Color(0.18f, 0.14f, 0.22f, 1f), Color.WHITE);
+        normal.focused = createButtonDrawable(
+    new Color(0.50f, 0.36f, 0.55f, 1f),   // top più chiaro
+    new Color(0.30f, 0.21f, 0.36f, 1f),   // bottom
+    GOLD_LIGHT                             // bordo dorato acceso
+);
+normal.focusedFontColor = new Color(1f, 0.94f, 0.70f, 1f);
         normal.font = buttonFont;
         normal.fontColor = new Color(0.96f, 0.92f, 0.85f, 1f);
         normal.overFontColor = new Color(1f, 0.92f, 0.60f, 1f);
@@ -153,6 +171,12 @@ public class PauseMenu {
         primary.up   = createButtonDrawable(new Color(0.85f, 0.62f, 0.20f, 1f), new Color(0.62f, 0.42f, 0.12f, 1f), GOLD_LIGHT);
         primary.over = createButtonDrawable(new Color(0.98f, 0.75f, 0.30f, 1f), new Color(0.78f, 0.55f, 0.18f, 1f), Color.WHITE);
         primary.down = createButtonDrawable(new Color(0.62f, 0.42f, 0.12f, 1f), new Color(0.50f, 0.33f, 0.08f, 1f), Color.WHITE);
+        primary.focused = createButtonDrawable(
+    new Color(1f, 0.86f, 0.45f, 1f),
+    new Color(0.92f, 0.70f, 0.25f, 1f),
+    Color.WHITE
+);
+primary.focusedFontColor = new Color(0.10f, 0.06f, 0.01f, 1f);
         primary.font = buttonFont;
         primary.fontColor = new Color(0.15f, 0.09f, 0.02f, 1f);
         primary.overFontColor = new Color(0.10f, 0.06f, 0.01f, 1f);

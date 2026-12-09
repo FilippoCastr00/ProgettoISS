@@ -24,6 +24,7 @@ import it.unipa.ingsicsoft.Main;
 import it.unipa.ingsicsoft.commands.Command;
 import it.unipa.ingsicsoft.screens.states.MainMenuState;
 import it.unipa.ingsicsoft.screens.states.MenuState;
+import it.unipa.ingsicsoft.screens.ui.KeyboardNavigator;
 
 public class Menu extends ScreenAdapter {
     private static final float VIRTUAL_WIDTH = 1280f;
@@ -36,6 +37,7 @@ public class Menu extends ScreenAdapter {
     private Table rootTable;
     private Texture backgroundTexture;
     private MenuState currentState;
+    private KeyboardNavigator keyboardNavigator;
 
     public Menu(Main gameReceiver) {
         this.gameReceiver = gameReceiver;
@@ -45,6 +47,7 @@ public class Menu extends ScreenAdapter {
     public void show() {
         stage = new Stage(new FitViewport(VIRTUAL_WIDTH, VIRTUAL_HEIGHT));
         Gdx.input.setInputProcessor(stage);
+        keyboardNavigator = new KeyboardNavigator(stage);
 
         skin = createStyledSkin();
 
@@ -64,6 +67,7 @@ public class Menu extends ScreenAdapter {
     public void setState(MenuState newState) {
         this.currentState = newState;
         rootTable.clear();
+        keyboardNavigator.clear();
 
         Label titleLabel = new Label("PROGETTO ISS", skin, "title");
         rootTable.add(titleLabel).padBottom(40f).row();
@@ -74,18 +78,17 @@ public class Menu extends ScreenAdapter {
     }
 
     public TextButton addMenuButton(String label, final Command command) {
-        TextButton button = new TextButton(label, skin);
-        button.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                if (command != null) {
-                    command.execute();
-                }
-            }
-        });
-        rootTable.add(button).width(300f).height(58f).pad(10f).row();
-        return button;
-    }
+    TextButton button = new TextButton(label, skin);
+    button.addListener(new ClickListener() {
+        @Override
+        public void clicked(InputEvent event, float x, float y) {
+            if (command != null) command.execute();
+        }
+    });
+    rootTable.add(button).width(300f).height(58f).pad(10f).row();
+    keyboardNavigator.addButton(button, command);   // <-- due argomenti
+    return button;
+}
 
     public Main getGameReceiver() {
         return gameReceiver;
@@ -105,6 +108,7 @@ public class Menu extends ScreenAdapter {
         if (currentState != null) {
             currentState.update(delta);
         }
+        keyboardNavigator.update();
         stage.act(delta);
         stage.draw();
     }
@@ -137,6 +141,7 @@ public class Menu extends ScreenAdapter {
             tex.dispose();
         }
         generatedTextures.clear();
+        keyboardNavigator = null;
     }
 
     private Texture loadOrGenerateBackground() {
@@ -186,6 +191,10 @@ public class Menu extends ScreenAdapter {
         btnStyle.fontColor = Color.WHITE;
         btnStyle.overFontColor = new Color(0.95f, 0.82f, 0.35f, 1f);
         s.add("default", btnStyle);
+        btnStyle.focused = createBorderedDrawable(
+    new Color(0.28f, 0.38f, 0.58f, 1f),
+    new Color(0.95f, 0.82f, 0.35f, 1f)
+);
 
         return s;
     }
