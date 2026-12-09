@@ -40,9 +40,10 @@ public class GameScreen extends ScreenAdapter {
     private final Player player;
     private final InputHandler inputHandler;
     private final Array<DepthRenderable> renderables = new Array<>();
-    
-    // --- Physics variables ---
+
+    // Solid boxes: the player collides ONLY with these
     private final List<Rectangle> collisionObstacles = new ArrayList<>();
+    private boolean debugBoxes = false;
 
     private OrthographicCamera camera;
     private Viewport viewport;
@@ -61,8 +62,7 @@ public class GameScreen extends ScreenAdapter {
             startX = main.getSaveData().getFloat("playerX", 140f);
             startY = main.getSaveData().getFloat("playerY", 210f);
         }
-        
-        // Pass the collision obstacles list to the Player
+
         this.player = new Player(startX, startY, collisionObstacles);
         this.inputHandler = new InputHandler(player);
     }
@@ -79,15 +79,17 @@ public class GameScreen extends ScreenAdapter {
         propTexture = solidTexture(Color.CORAL);
         dimOverlay = solidTexture(new Color(0f, 0f, 0f, 0.55f));
 
-        // Clear both lists to avoid duplicates if the screen is recreated
         renderables.clear();
         collisionObstacles.clear();
 
         renderables.add(player);
-        
-        // Add static props (this populates both visual and physical lists)
+
+        // Visible and solid props
         addStaticProp(220f, 240f, 48f, 48f);
         addStaticProp(80f, 160f, 48f, 48f);
+
+        // Invisible solid boxes (walls): add them here, e.g.
+        // addWall(400f, 100f, 200f, 32f);
 
         pauseMenu = new PauseMenu(WORLD_WIDTH, WORLD_HEIGHT);
 
@@ -104,14 +106,17 @@ public class GameScreen extends ScreenAdapter {
         return tex;
     }
 
+    /** Visible prop that is also solid. */
     private void addStaticProp(final float x, final float y, final float w, final float h) {
-        // 1. Add to the visual list for rendering
         renderables.add(new DepthRenderable() {
             @Override public float getDepthY() { return y; }
             @Override public void render(SpriteBatch sb) { sb.draw(propTexture, x, y, w, h); }
         });
-        
-        // 2. Add to the physical list for collision detection
+        addWall(x, y, w, h);
+    }
+
+    /** Invisible solid box. */
+    private void addWall(float x, float y, float w, float h) {
         collisionObstacles.add(new Rectangle(x, y, w, h));
     }
 
@@ -126,6 +131,9 @@ public class GameScreen extends ScreenAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             if (paused) closePauseMenu();
             else        openPauseMenu();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F3)) {
+            debugBoxes = !debugBoxes;
         }
 
         if (!paused) {
@@ -156,6 +164,10 @@ public class GameScreen extends ScreenAdapter {
         }
         batch.end();
 
+        if (debugBoxes) {
+            renderDebugBoxes();
+        }
+
         if (paused) {
             pauseMenu.actAndDraw(delta);
         }
@@ -185,6 +197,23 @@ public class GameScreen extends ScreenAdapter {
         shapeRenderer.line(minX, 0f, maxX, 0f);
         shapeRenderer.setColor(Color.GREEN);
         shapeRenderer.line(0f, minY, 0f, maxY);
+
+        shapeRenderer.end();
+    }
+
+    /** F3: draws the solid boxes (yellow) and the player hitbox (white). */
+    private void renderDebugBoxes() {
+        shapeRenderer.setProjectionMatrix(camera.combined);
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+
+        shapeRenderer.setColor(Color.YELLOW);
+        for (Rectangle r : collisionObstacles) {
+            shapeRenderer.rect(r.x, r.y, r.width, r.height);
+        }
+
+        Rectangle pb = player.getBounds();
+        shapeRenderer.setColor(Color.WHITE);
+        shapeRenderer.rect(pb.x, pb.y, pb.width, pb.height);
 
         shapeRenderer.end();
     }
