@@ -14,15 +14,21 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import it.unipa.ingsicsoft.Main;
-import it.unipa.ingsicsoft.screens.DepthRenderable;
+import it.unipa.ingsicsoft.commands.PauseBackToMainCommand;
+import it.unipa.ingsicsoft.commands.PauseSettingsCommand;
+import it.unipa.ingsicsoft.commands.ResumeCommand;
+import it.unipa.ingsicsoft.commands.SaveCommand;
 import it.unipa.ingsicsoft.entities.Player;
 import it.unipa.ingsicsoft.input.InputHandler;
+import it.unipa.ingsicsoft.screens.ui.PauseMenu;
 import java.util.Comparator;
 
 public class GameScreen extends ScreenAdapter {
-    private static final float WORLD_WIDTH = 1280f;
-    private static final float WORLD_HEIGHT = 720f;
-    private static final float GRID_STEP = 64f;
+    private static final float VIRTUAL_WIDTH  = 1280f;
+    private static final float VIRTUAL_HEIGHT = 720f;
+    private static final float WORLD_WIDTH    = 1280f;
+    private static final float WORLD_HEIGHT   = 720f;
+    private static final float GRID_STEP      = 64f;
 
     private final Main main;
     private OrthographicCamera camera;
@@ -34,10 +40,13 @@ public class GameScreen extends ScreenAdapter {
     private final Array<DepthRenderable> renderables = new Array<>();
     private Texture propTexture;
 
+    private PauseMenu pauseMenu;
+    private boolean paused = false;
+    private Texture dimOverlay;
+
     public GameScreen(Main main, boolean loadFromSave) {
         this.main = main;
-        float startX = 140f;
-        float startY = 210f;
+        float startX = 140f, startY = 210f;
         if (loadFromSave) {
             startX = main.getSaveData().getFloat("playerX", 140f);
             startY = main.getSaveData().getFloat("playerY", 210f);
@@ -65,40 +74,51 @@ public class GameScreen extends ScreenAdapter {
         renderables.add(player);
         addStaticProp(220f, 240f, 48f, 48f);
         addStaticProp(80f, 160f, 48f, 48f);
+
+        pauseMenu = new PauseMenu(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+
+        Pixmap dimPm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+        dimPm.setColor(new Color(0f, 0f, 0f, 0.55f));
+        dimPm.fill();
+        dimOverlay = new Texture(dimPm);
+        dimPm.dispose();
+
+        paused = false;
+        Gdx.input.setInputProcessor(null);
     }
 
     private void addStaticProp(float x, float y, float w, float h) {
         renderables.add(new DepthRenderable() {
-            @Override
-            public float getDepthY() {
-                return y;
-            }
-
-            @Override
-            public void render(SpriteBatch sb) {
-                sb.draw(propTexture, x, y, w, h);
-            }
+            @Override public float getDepthY() { return y; }
+            @Override public void render(SpriteBatch sb) { sb.draw(propTexture, x, y, w, h); }
         });
     }
 
     @Override
-    public void render(float delta) {
-        ScreenUtils.clear(0.1f, 0.14f, 0.12f, 1f);
+    public void resize(int width, int height) {
+        if (viewport != null) viewport.update(width, height);
+        if (pauseMenu != null) pauseMenu.resize(width, height);
+    }
 
+    @Override
+    public void render(float delta) {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            saveAndReturnToMenu();
-            return;
+            if (paused) closePauseMenu();
+            else        openPauseMenu();
         }
 
-        inputHandler.handleInput(delta);
-        player.update(delta);
+        if (!paused) {
+            inputHandler.handleInput(delta);
+            player.update(delta);
+        }
 
         camera.position.set(player.getCenterX(), player.getCenterY(), 0f);
         camera.update();
 
+        ScreenUtils.clear(0.1f, 0.14f, 0.12f, 1f);
+
         renderWorldGrid();
 
-        // Ordina per profondità: y maggiore prima (dietro), y minore dopo (davanti)
         renderables.sort(Comparator.comparingDouble(DepthRenderable::getDepthY).reversed());
 
         batch.setProjectionMatrix(camera.combined);
@@ -106,7 +126,14 @@ public class GameScreen extends ScreenAdapter {
         for (DepthRenderable item : renderables) {
             item.render(batch);
         }
+        if (paused) {
+            batch.draw(dimOverlay, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+        }
         batch.end();
+
+        if (paused) {
+            pauseMenu.actAndDraw(delta);
+        }
     }
 
     private void renderWorldGrid() {
@@ -137,23 +164,61 @@ public class GameScreen extends ScreenAdapter {
         shapeRenderer.end();
     }
 
-    @Override
-    public void resize(int width, int height) {
-        viewport.update(width, height);
+    // --- Pausa ---
+
+    public void openPauseMenu() {
+        paused = true;
+        Gdx.input.setInputProcessor(pauseMenu.getStage());
+        rebuildMainPauseMenu();
     }
 
-    private void saveAndReturnToMenu() {
+    public void closePauseMenu() {
+        paused = false;
+        Gdx.input.setInputProcessor(null);
+    }
+
+    private void rebuildMainPauseMenu() {
+        pauseMenu.buildMain(
+            new ResumeCommand(this),
+            new SaveCommand(this),
+            new PauseSettingsCommand(this),
+            new PauseBackToMainCommand(this)
+        );
+    }
+
+    public void openPauseSettings() {
+        pauseMenu.buildSettings(this::rebuildMainPauseMenu);
+    }
+
+    // --- Azioni ---
+
+    public void saveCurrentGame() {
         main.getSaveData().putBoolean("hasSave", true);
         main.getSaveData().putFloat("playerX", player.getPosition().x);
         main.getSaveData().putFloat("playerY", player.getPosition().y);
         main.getSaveData().flush();
+        Gdx.app.log("Game", "Partita salvata.");
+    }
+
+    public void loadFromSaveSlot() {
+        if (main.getSaveData().getBoolean("hasSave", false)) {
+            player.getPosition().set(
+                main.getSaveData().getFloat("playerX", 140f),
+                main.getSaveData().getFloat("playerY", 210f)
+            );
+            Gdx.app.log("Game", "Partita caricata.");
+        } else {
+            Gdx.app.log("Game", "Nessun salvataggio disponibile.");
+        }
+    }
+
+    public void saveAndReturnToMenu() {
+        saveCurrentGame();
         main.returnToMenu();
     }
 
     @Override
-    public void hide() {
-        Gdx.input.setInputProcessor(null);
-    }
+    public void hide() { Gdx.input.setInputProcessor(null); }
 
     @Override
     public void dispose() {
@@ -161,5 +226,7 @@ public class GameScreen extends ScreenAdapter {
         if (shapeRenderer != null) shapeRenderer.dispose();
         if (player != null) player.dispose();
         if (propTexture != null) propTexture.dispose();
+        if (pauseMenu != null) pauseMenu.dispose();
+        if (dimOverlay != null) dimOverlay.dispose();
     }
 }
