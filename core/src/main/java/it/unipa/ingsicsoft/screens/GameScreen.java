@@ -53,7 +53,7 @@ public class GameScreen extends ScreenAdapter {
     private static final String DEFAULT_MAP_PATH     = "maps/test_map.tmx";
     private static final String OUTSIDE_MAP_PATH     = "maps/outside_map.tmx";
     private static final String ENCOUNTERS_LAYER_NAME = "encounters";
-    private static final float DEFAULT_ENCOUNTER_CHANCE = 0.15f;
+    private static final float DEFAULT_ENCOUNTER_CHANCE = 0.10f;
     private static final String KEYCARD_TEXTURE      = "objects/key-card.png";
     private static final String DEFAULT_KEY_ID       = "airlock_key";
 

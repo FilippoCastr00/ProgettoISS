@@ -15,6 +15,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Stack;
@@ -26,12 +27,15 @@ import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import it.unipa.ingsicsoft.battle.BattleController;
 import it.unipa.ingsicsoft.battle.BattleObserver;
+import it.unipa.ingsicsoft.battle.battle_command.BattleCommand;
 import it.unipa.ingsicsoft.battle.battle_command.UseDissolveCommand;
 import it.unipa.ingsicsoft.battle.battle_command.UseMoveCommand;
 import it.unipa.ingsicsoft.battle.battle_factory.AlienCreatureFactory;
 import it.unipa.ingsicsoft.battle.model.Creature;
 import it.unipa.ingsicsoft.battle.model.Move;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -51,7 +55,10 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     private static final float HP_BAR_HEIGHT = 16f;
     private static final float HP_LERP_SPEED = 45f;
 
-    // Durata della schermata finale "Battaglia terminata" dopo la dissolvenza
+    // Probabilita' di fuga riuscita (0.65f = 65%)
+    private static final float FLEE_SUCCESS_CHANCE = 0.65f;
+
+    // Durata della schermata finale ("Battaglia terminata" o fuga riuscita)
     private static final float END_SCREEN_DELAY = 1.2f;
 
     // Coordinate normalizzate del centro/base sul piano delle due piattaforme
@@ -67,6 +74,12 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
 
     private static final float HIT_EFFECT_DURATION = 0.32f;
     private static final float LUNGE_DURATION      = 0.22f;
+
+    private enum CommandMenuMode {
+        MAIN,
+        MOVES,
+        INVENTORY
+    }
 
     private static final class DamagePopup {
         final String text;
@@ -100,6 +113,9 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     private TextureRegion whitePixelRegion;
     private Texture arenaBackgroundTexture;
 
+    private Table rootTable;
+    private Table playerHudBox;
+    private Cell playerHudCell;
     private Label playerNameLabel;
     private Label enemyNameLabel;
     private Label playerHpTextLabel;
@@ -119,11 +135,25 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     private float enemyLungeTimer = 0f;
     private final List<DamagePopup> popups = new ArrayList<>();
 
-    private Table movesGrid;
+    // UI in stile Pokemon: riquadro lungo in basso (messaggio + pulsante Dissolvenza) e opzioni a destra
+    private Table bottomBar;
+    private Table commandPanel;
+    private Table mainMenuTable;
+    private Table movesMenuTable;
+    private Table inventoryMenuTable;
     private Label messageLabel;
-    private final List<TextButton> moveButtons = new ArrayList<>();
-    private TextButton dissolveButton;
+    private TextButton longBarDissolveButton;
 
+    private CommandMenuMode menuMode = CommandMenuMode.MAIN;
+    private final List<TextButton> moveButtons = new ArrayList<>();
+    private final List<TextButton> mainMenuButtons = new ArrayList<>();
+    private final List<TextButton> inventoryButtons = new ArrayList<>();
+    private TextButton dissolveButton;
+    private TextButton potionButton;
+    private int potionCount = 2;
+    private static final int POTION_HEAL_AMOUNT = 25;
+
+    private boolean dissolveAvailable = false;
     private boolean battleEnded = false;
     private float endTimer = 0f;
     private boolean screenSwitched = false;
@@ -154,7 +184,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
         }
         if (font == null) {
             font = new BitmapFont();
-            font.getData().setScale(1.1f);
+            font.getData().setScale(1.08f);
         }
         if (popupFont == null) {
             popupFont = new BitmapFont();
@@ -177,7 +207,11 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
         }
 
         Gdx.input.setInputProcessor(stage);
+        updatePlayerHudPosition();
+        menuMode = CommandMenuMode.MAIN;
         refreshStatusUi(true);
+        refreshInventoryLabel();
+        updateCommandPanelVisibility();
         updateButtonsState(controller.getState() == BattleController.BattleState.PLAYER_TURN);
     }
 
@@ -208,60 +242,136 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
         TextButton.TextButtonStyle btnStyle = new TextButton.TextButtonStyle();
         btnStyle.font = font;
         btnStyle.fontColor = Color.WHITE;
-        btnStyle.up = tintedDrawable(new Color(0.18f, 0.2f, 0.28f, 0.95f));
-        btnStyle.over = tintedDrawable(new Color(0.3f, 0.35f, 0.48f, 0.95f));
-        btnStyle.disabled = tintedDrawable(new Color(0.12f, 0.12f, 0.15f, 0.6f));
+        btnStyle.up = tintedDrawable(new Color(0.18f, 0.20f, 0.28f, 0.96f));
+        btnStyle.over = tintedDrawable(new Color(0.30f, 0.36f, 0.50f, 0.96f));
+        btnStyle.disabled = tintedDrawable(new Color(0.12f, 0.12f, 0.15f, 0.55f));
 
         TextButton.TextButtonStyle dissolveStyle = new TextButton.TextButtonStyle();
         dissolveStyle.font = font;
         dissolveStyle.fontColor = Color.GOLD;
-        dissolveStyle.up = tintedDrawable(new Color(0.45f, 0.12f, 0.55f, 0.95f));
-        dissolveStyle.over = tintedDrawable(new Color(0.65f, 0.2f, 0.75f, 0.95f));
-        dissolveStyle.disabled = tintedDrawable(new Color(0.2f, 0.15f, 0.25f, 0.5f));
+        dissolveStyle.up = tintedDrawable(new Color(0.45f, 0.12f, 0.55f, 0.96f));
+        dissolveStyle.over = tintedDrawable(new Color(0.65f, 0.20f, 0.75f, 0.96f));
+        dissolveStyle.disabled = tintedDrawable(new Color(0.20f, 0.15f, 0.25f, 0.50f));
 
-        Table root = new Table();
-        root.setFillParent(true);
-        root.pad(16f);
+        TextButton.TextButtonStyle fleeStyle = new TextButton.TextButtonStyle();
+        fleeStyle.font = font;
+        fleeStyle.fontColor = new Color(1f, 0.86f, 0.55f, 1f);
+        fleeStyle.up = tintedDrawable(new Color(0.32f, 0.22f, 0.14f, 0.96f));
+        fleeStyle.over = tintedDrawable(new Color(0.48f, 0.33f, 0.20f, 0.96f));
+        fleeStyle.disabled = tintedDrawable(new Color(0.14f, 0.12f, 0.10f, 0.55f));
 
+        TextButton.TextButtonStyle backStyle = new TextButton.TextButtonStyle();
+        backStyle.font = font;
+        backStyle.fontColor = new Color(0.85f, 0.88f, 0.94f, 1f);
+        backStyle.up = tintedDrawable(new Color(0.14f, 0.15f, 0.20f, 0.96f));
+        backStyle.over = tintedDrawable(new Color(0.24f, 0.26f, 0.34f, 0.96f));
+        backStyle.disabled = tintedDrawable(new Color(0.10f, 0.10f, 0.12f, 0.50f));
+
+        rootTable = new Table();
+        rootTable.setFillParent(true);
+        rootTable.pad(16f);
+
+        // Nemico in alto a destra
         Table topRow = new Table();
-
-        playerNameLabel = new Label("", labelStyle);
-        playerHpTextLabel = new Label("", subLabelStyle);
-        playerHpFillImage = new Image(whitePixelRegion);
-        Table playerHudBox = createStatusHudBox(playerNameLabel, playerHpFillImage, playerHpTextLabel);
-
         enemyNameLabel = new Label("", labelStyle);
         enemyHpTextLabel = new Label("", subLabelStyle);
         enemyHpFillImage = new Image(whitePixelRegion);
         Table enemyHudBox = createStatusHudBox(enemyNameLabel, enemyHpFillImage, enemyHpTextLabel);
 
-        topRow.add(playerHudBox).left().top();
         topRow.add().expandX();
         topRow.add(enemyHudBox).right().top();
+        rootTable.add(topRow).growX().row();
 
-        root.add(topRow).growX().row();
-        root.add().expand().row();
+        // Emanazione posizionata appena sopra il rettangolo blu
+        playerNameLabel = new Label("", labelStyle);
+        playerHpTextLabel = new Label("", subLabelStyle);
+        playerHpFillImage = new Image(whitePixelRegion);
+        playerHudBox = createStatusHudBox(playerNameLabel, playerHpFillImage, playerHpTextLabel);
 
-        Table bottomPanel = new Table();
-        bottomPanel.setBackground(tintedDrawable(new Color(0.08f, 0.09f, 0.14f, 0.9f)));
-        bottomPanel.pad(14f);
+        Table playerHudRow = new Table();
+        playerHudCell = playerHudRow.add(playerHudBox).left().padLeft(24f);
+        playerHudRow.add().expandX();
+        rootTable.add(playerHudRow).growX().row();
 
-        messageLabel = new Label("Preparazione allo scontro...", labelStyle);
+        rootTable.add().expand().row();
+
+        // Riga inferiore: riquadro lungo a sinistra (messaggio + pulsante Dissolvenza), riquadro opzioni piu' grande a destra
+        bottomBar = new Table();
+
+        Table messageBox = new Table();
+        messageBox.setBackground(tintedDrawable(new Color(0.08f, 0.09f, 0.14f, 0.92f)));
+        messageBox.pad(12f, 18f, 12f, 18f);
+
+        messageLabel = new Label("Cosa deve fare l'Emanazione?", labelStyle);
         messageLabel.setWrap(true);
-        bottomPanel.add(messageLabel).colspan(2).growX().padBottom(12f).row();
+        messageBox.add(messageLabel).growX().left().center();
 
-        movesGrid = new Table();
+        longBarDissolveButton = new TextButton("Dissolvenza", dissolveStyle);
+        longBarDissolveButton.setVisible(false);
+        longBarDissolveButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                triggerDissolveCommand();
+            }
+        });
+        messageBox.add(longBarDissolveButton).width(180f).height(46f).center().padLeft(18f).padRight(8f);
+
+        commandPanel = new Table();
+        commandPanel.setBackground(tintedDrawable(new Color(0.09f, 0.10f, 0.16f, 0.95f)));
+        commandPanel.pad(10f);
+
+        // 1) Menu principale: Mosse, Inventario, Fuggi
+        mainMenuTable = new Table();
+        TextButton openMovesBtn = new TextButton("Mosse", btnStyle);
+        openMovesBtn.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                if (battleEnded || controller.getState() != BattleController.BattleState.PLAYER_TURN) return;
+                menuMode = CommandMenuMode.MOVES;
+                updateCommandPanelVisibility();
+            }
+        });
+        mainMenuButtons.add(openMovesBtn);
+        mainMenuTable.add(openMovesBtn).width(210f).height(42f).pad(3f).row();
+
+        TextButton openInventoryBtn = new TextButton("Inventario", btnStyle);
+        openInventoryBtn.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                if (battleEnded || controller.getState() != BattleController.BattleState.PLAYER_TURN) return;
+                menuMode = CommandMenuMode.INVENTORY;
+                updateCommandPanelVisibility();
+            }
+        });
+        mainMenuButtons.add(openInventoryBtn);
+        mainMenuTable.add(openInventoryBtn).width(210f).height(42f).pad(3f).row();
+
+        TextButton fleeBtn = new TextButton("Fuggi", fleeStyle);
+        fleeBtn.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                if (battleEnded || controller.getState() != BattleController.BattleState.PLAYER_TURN) return;
+                handleFleeAttempt();
+            }
+        });
+        mainMenuButtons.add(fleeBtn);
+        mainMenuTable.add(fleeBtn).width(210f).height(42f).pad(3f).row();
+
+        // 2) Sottomenu Mosse
+        movesMenuTable = new Table();
         for (final Move move : controller.getPlayerCreature().getMoves()) {
             TextButton btn = new TextButton(move.getName(), btnStyle);
             btn.addListener(new ChangeListener() {
                 @Override
                 public void changed(ChangeEvent event, Actor actor) {
                     if (battleEnded) return;
+                    menuMode = CommandMenuMode.MAIN;
+                    updateCommandPanelVisibility();
                     controller.submitCommand(new UseMoveCommand(move));
                 }
             });
             moveButtons.add(btn);
-            movesGrid.add(btn).width(220f).height(48f).pad(6f);
+            movesMenuTable.add(btn).width(210f).height(34f).pad(2f).row();
         }
 
         dissolveButton = new TextButton(controller.getDissolveMove().getName(), dissolveStyle);
@@ -269,16 +379,232 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
         dissolveButton.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
-                if (battleEnded) return;
-                controller.submitCommand(new UseDissolveCommand());
+                triggerDissolveCommand();
             }
         });
+        movesMenuTable.add(dissolveButton).width(210f).height(34f).pad(2f).row();
 
-        movesGrid.add(dissolveButton).width(220f).height(48f).pad(6f);
-        bottomPanel.add(movesGrid).growX();
+        TextButton movesBackBtn = new TextButton("Indietro", backStyle);
+        movesBackBtn.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                menuMode = CommandMenuMode.MAIN;
+                updateCommandPanelVisibility();
+            }
+        });
+        moveButtons.add(movesBackBtn);
+        movesMenuTable.add(movesBackBtn).width(210f).height(32f).pad(2f).row();
 
-        root.add(bottomPanel).growX().height(170f);
-        stage.addActor(root);
+        // 3) Sottomenu Inventario
+        inventoryMenuTable = new Table();
+        potionButton = new TextButton("", btnStyle);
+        refreshInventoryLabel();
+        potionButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                if (battleEnded || controller.getState() != BattleController.BattleState.PLAYER_TURN) return;
+                usePotion();
+            }
+        });
+        inventoryButtons.add(potionButton);
+        inventoryMenuTable.add(potionButton).width(210f).height(40f).pad(3f).row();
+
+        TextButton invBackBtn = new TextButton("Indietro", backStyle);
+        invBackBtn.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                menuMode = CommandMenuMode.MAIN;
+                updateCommandPanelVisibility();
+            }
+        });
+        inventoryButtons.add(invBackBtn);
+        inventoryMenuTable.add(invBackBtn).width(210f).height(36f).pad(3f).row();
+
+        Stack menuStack = new Stack();
+        menuStack.add(mainMenuTable);
+        menuStack.add(movesMenuTable);
+        menuStack.add(inventoryMenuTable);
+        commandPanel.add(menuStack).grow();
+
+        bottomBar.add(messageBox).growX().height(155f).padRight(12f);
+        bottomBar.add(commandPanel).width(240f).height(155f).right();
+
+        rootTable.add(bottomBar).growX().height(155f);
+        stage.addActor(rootTable);
+        updatePlayerHudPosition();
+    }
+
+    private void updatePlayerHudPosition() {
+        if (playerHudBox == null || playerHudCell == null || stage == null) return;
+        float h = stage.getViewport().getWorldHeight();
+        // Posiziona il riquadro HP dell'Emanazione appena sopra il rettangolo blu (y ~= h * 0.275f + spriteH)
+        float desiredBottomY = h * PLAYER_PLATFORM_Y + PLAYER_SPRITE_H + 14f;
+        playerHudBox.pack();
+        float hudHeight = playerHudBox.getHeight();
+        float topRowApproxHeight = 92f;
+        float rootPad = 16f;
+        float padTop = Math.max(8f, h - rootPad - topRowApproxHeight - (desiredBottomY + hudHeight));
+        playerHudCell.padTop(padTop);
+        if (rootTable != null) {
+            rootTable.invalidateHierarchy();
+        }
+    }
+
+    private boolean canDissolveNow() {
+        if (battleEnded) return false;
+        return dissolveAvailable || controller.getState() == BattleController.BattleState.ENEMY_DEFEATED;
+    }
+
+    private void triggerDissolveCommand() {
+        if (!canDissolveNow()) return;
+        dissolveAvailable = false;
+        menuMode = CommandMenuMode.MAIN;
+        updateCommandPanelVisibility();
+        updateDissolveButtonsState();
+        controller.submitCommand(new UseDissolveCommand());
+    }
+
+    private void updateDissolveButtonsState() {
+        boolean availableNow = canDissolveNow();
+        if (dissolveButton != null) {
+            dissolveButton.setVisible(availableNow);
+            dissolveButton.setDisabled(!availableNow);
+        }
+        if (longBarDissolveButton != null) {
+            longBarDissolveButton.setVisible(availableNow);
+            longBarDissolveButton.setDisabled(!availableNow);
+        }
+    }
+
+    private void refreshInventoryLabel() {
+        if (potionButton != null) {
+            potionButton.setText("Cura +" + POTION_HEAL_AMOUNT + " (" + potionCount + ")");
+            potionButton.setDisabled(potionCount <= 0 || battleEnded);
+        }
+    }
+
+    private void usePotion() {
+        Creature p = controller.getPlayerCreature();
+        if (potionCount <= 0 || p.getCurrentHp() >= p.getMaxHp()) {
+            if (messageLabel != null) {
+                messageLabel.setText(potionCount <= 0
+                    ? "Nessuna cura rimasta!"
+                    : "Gli HP sono gia' al massimo!");
+            }
+            return;
+        }
+        potionCount--;
+        int beforeHp = p.getCurrentHp();
+        int afterHp = Math.min(p.getMaxHp(), beforeHp + POTION_HEAL_AMOUNT);
+        tryHealCreature(p, afterHp);
+        refreshInventoryLabel();
+        refreshStatusUi(false);
+
+        int healed = Math.max(0, p.getCurrentHp() - beforeHp);
+        float w = Gdx.graphics.getWidth();
+        float h = Gdx.graphics.getHeight();
+        if (healed > 0) {
+            popups.add(new DamagePopup(
+                "+" + healed,
+                w * PLAYER_PLATFORM_X,
+                h * PLAYER_PLATFORM_Y + PLAYER_SPRITE_H + 8f,
+                0.85f,
+                new Color(0.35f, 1f, 0.55f, 1f)
+            ));
+        }
+
+        menuMode = CommandMenuMode.MAIN;
+        updateCommandPanelVisibility();
+        if (messageLabel != null) {
+            messageLabel.setText("Hai usato una cura.");
+        }
+        passTurnToEnemy();
+    }
+
+    private void tryHealCreature(Creature creature, int targetHp) {
+        try {
+            Method healMethod = Creature.class.getMethod("heal", int.class);
+            int delta = Math.max(0, targetHp - creature.getCurrentHp());
+            healMethod.invoke(creature, delta);
+            return;
+        } catch (ReflectiveOperationException ignored) {
+        }
+
+        for (String fieldName : new String[] { "currentHp", "hp" }) {
+            try {
+                Field f = Creature.class.getDeclaredField(fieldName);
+                f.setAccessible(true);
+                f.setInt(creature, targetHp);
+                return;
+            } catch (ReflectiveOperationException ignored) {
+            }
+        }
+    }
+
+    private void handleFleeAttempt() {
+        menuMode = CommandMenuMode.MAIN;
+        updateCommandPanelVisibility();
+
+        if (MathUtils.randomBoolean(FLEE_SUCCESS_CHANCE)) {
+            if (messageLabel != null) {
+                messageLabel.setText("Sei riuscito a fuggire!");
+            }
+            battleEnded = true;
+            endTimer = 0f;
+            if (commandPanel != null) {
+                commandPanel.setVisible(false);
+            }
+            if (longBarDissolveButton != null) {
+                longBarDissolveButton.setVisible(false);
+                longBarDissolveButton.setDisabled(true);
+            }
+        } else {
+            if (messageLabel != null) {
+                messageLabel.setText("Fuga fallita! Tocca all'avversario.");
+            }
+            passTurnToEnemy();
+        }
+    }
+
+    private void passTurnToEnemy() {
+        updateButtonsState(false);
+        trySetEnemyTurnState();
+    }
+
+    private void trySetEnemyTurnState() {
+        try {
+            Method forceEnemy = BattleController.class.getMethod("startEnemyTurn");
+            forceEnemy.invoke(controller);
+            return;
+        } catch (ReflectiveOperationException ignored) {
+        }
+
+        try {
+            Field stateField = BattleController.class.getDeclaredField("state");
+            stateField.setAccessible(true);
+            stateField.set(controller, BattleController.BattleState.ENEMY_TURN);
+            onStateChanged(BattleController.BattleState.ENEMY_TURN);
+            return;
+        } catch (ReflectiveOperationException ignored) {
+        }
+
+        try {
+            Method submit = BattleController.class.getMethod("submitCommand", BattleCommand.class);
+            submit.invoke(controller, new Object[] { null });
+        } catch (ReflectiveOperationException ignored) {
+        }
+    }
+
+    private void updateCommandPanelVisibility() {
+        if (mainMenuTable != null) {
+            mainMenuTable.setVisible(menuMode == CommandMenuMode.MAIN);
+        }
+        if (movesMenuTable != null) {
+            movesMenuTable.setVisible(menuMode == CommandMenuMode.MOVES);
+        }
+        if (inventoryMenuTable != null) {
+            inventoryMenuTable.setVisible(menuMode == CommandMenuMode.INVENTORY);
+        }
     }
 
     private Table createStatusHudBox(Label nameLabel, Image fillImage, Label hpTextLabel) {
@@ -450,34 +776,61 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     }
 
     private void updateButtonsState(boolean playerTurn) {
-        if (movesGrid != null) {
-            movesGrid.setVisible(!battleEnded);
+        boolean canAct = playerTurn && !battleEnded
+            && controller.getState() != BattleController.BattleState.ENEMY_DEFEATED
+            && controller.getState() != BattleController.BattleState.DISSOLVE_ACTION;
+
+        if (commandPanel != null) {
+            commandPanel.setVisible(!battleEnded);
+        }
+        if (!canAct) {
+            menuMode = CommandMenuMode.MAIN;
+        }
+        updateCommandPanelVisibility();
+
+        for (TextButton btn : mainMenuButtons) {
+            btn.setDisabled(!canAct);
         }
         for (TextButton btn : moveButtons) {
-            btn.setDisabled(!playerTurn || battleEnded);
-            btn.setVisible(!battleEnded
-                && controller.getState() != BattleController.BattleState.ENEMY_DEFEATED
-                && controller.getState() != BattleController.BattleState.DISSOLVE_ACTION);
+            btn.setDisabled(!canAct);
         }
-        if (dissolveButton != null && battleEnded) {
-            dissolveButton.setVisible(false);
-            dissolveButton.setDisabled(true);
+        for (TextButton btn : inventoryButtons) {
+            if (btn == potionButton) {
+                btn.setDisabled(!canAct || potionCount <= 0);
+            } else {
+                btn.setDisabled(!canAct);
+            }
         }
+        updateDissolveButtonsState();
     }
 
     private void applyBattleEndedUi() {
         battleEnded = true;
+        dissolveAvailable = false;
         endTimer = 0f;
-        if (movesGrid != null) {
-            movesGrid.setVisible(false);
+        menuMode = CommandMenuMode.MAIN;
+        if (commandPanel != null) {
+            commandPanel.setVisible(false);
+        }
+        for (TextButton btn : mainMenuButtons) {
+            btn.setVisible(false);
+            btn.setDisabled(true);
+        }
+        for (TextButton btn : moveButtons) {
+            btn.setVisible(false);
+            btn.setDisabled(true);
+        }
+        for (TextButton btn : inventoryButtons) {
+            btn.setVisible(false);
+            btn.setDisabled(true);
         }
         if (dissolveButton != null) {
             dissolveButton.setVisible(false);
             dissolveButton.setDisabled(true);
         }
-        for (TextButton btn : moveButtons) {
-            btn.setVisible(false);
-            btn.setDisabled(true);
+        if (longBarDissolveButton != null) {
+            longBarDissolveButton.setVisible(false);
+            longBarDissolveButton.setDisabled(true);
         }
         if (messageLabel != null) {
             messageLabel.setText("Battaglia terminata");
@@ -541,7 +894,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
             batch.draw(whitePixelRegion, enemyDrawX, enemyDrawY, ENEMY_SPRITE_W, ENEMY_SPRITE_H);
         }
 
-        // Popup numerici fluttuanti per i danni
+        // Popup numerici fluttuanti per i danni / cure
         if (popupFont != null && !popups.isEmpty()) {
             for (DamagePopup p : popups) {
                 float alpha = MathUtils.clamp(p.timer / p.duration, 0f, 1f);
@@ -574,6 +927,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     public void resize(int width, int height) {
         if (stage != null && !disposed) {
             stage.getViewport().update(width, height, true);
+            updatePlayerHudPosition();
         }
     }
 
@@ -612,18 +966,16 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
 
     @Override
     public void onDissolveAvailable(boolean available) {
-        if (dissolveButton != null && !disposed && !battleEnded) {
-            dissolveButton.setVisible(available);
-            dissolveButton.setDisabled(!available);
-        }
+        dissolveAvailable = available;
+        if (disposed || battleEnded) return;
+        updateDissolveButtonsState();
     }
 
     @Override
     public void onDissolveTriggered(Creature enemyCreature) {
-        if (dissolveButton != null && !disposed) {
-            dissolveButton.setVisible(false);
-            dissolveButton.setDisabled(true);
-        }
+        dissolveAvailable = false;
+        if (disposed) return;
+        updateDissolveButtonsState();
     }
 
     @Override
