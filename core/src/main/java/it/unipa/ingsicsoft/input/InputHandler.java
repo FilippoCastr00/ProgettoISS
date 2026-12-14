@@ -36,6 +36,9 @@ public class InputHandler {
             dy -= 1f;
         }
 
+        // Check if player is moving
+        boolean isMoving = (dx != 0f || dy != 0f);
+
         if (dx != 0f && dy != 0f) {
             float invSqrt2 = 0.70710678f;
             dx *= invSqrt2;
@@ -44,6 +47,9 @@ public class InputHandler {
 
         float speed = player.getSpeed();
         player.move(dx * speed * delta, dy * speed * delta);
+        
+        // Update animation with movement state - pass dx and dy as moveX and moveY
+        player.update(delta, isMoving, dx, dy);
 
         if (onInteract != null && (Gdx.input.isKeyJustPressed(Input.Keys.E) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE))) {
             onInteract.run();

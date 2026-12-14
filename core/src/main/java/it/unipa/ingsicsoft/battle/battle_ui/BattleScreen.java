@@ -202,7 +202,8 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
             arenaBackgroundTexture = loadArenaBackground(biome);
         }
         if (stage == null) {
-            stage = new Stage(new ScreenViewport());
+            // Use FitViewport to maintain aspect ratio when window is resized
+            stage = new Stage(new com.badlogic.gdx.utils.viewport.FitViewport(1280f, 720f));
             buildUi();
         }
 
@@ -501,13 +502,13 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
         refreshStatusUi(false);
 
         int healed = Math.max(0, p.getCurrentHp() - beforeHp);
-        float w = Gdx.graphics.getWidth();
-        float h = Gdx.graphics.getHeight();
+        float viewportWidth = stage.getViewport().getWorldWidth();
+        float viewportHeight = stage.getViewport().getWorldHeight();
         if (healed > 0) {
             popups.add(new DamagePopup(
                 "+" + healed,
-                w * PLAYER_PLATFORM_X,
-                h * PLAYER_PLATFORM_Y + PLAYER_SPRITE_H + 8f,
+                viewportWidth * PLAYER_PLATFORM_X,
+                viewportHeight * PLAYER_PLATFORM_Y + PLAYER_SPRITE_H + 8f,
                 0.85f,
                 new Color(0.35f, 1f, 0.55f, 1f)
             ));
@@ -648,16 +649,16 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     }
 
     private void triggerAttackVisuals(int playerDamage, int enemyDamage) {
-        float w = Gdx.graphics.getWidth();
-        float h = Gdx.graphics.getHeight();
+        float viewportWidth = stage.getViewport().getWorldWidth();
+        float viewportHeight = stage.getViewport().getWorldHeight();
 
         if (enemyDamage > 0) {
             playerLungeTimer = LUNGE_DURATION;
             enemyHitTimer = HIT_EFFECT_DURATION;
             popups.add(new DamagePopup(
                 "-" + enemyDamage,
-                w * ENEMY_PLATFORM_X,
-                h * ENEMY_PLATFORM_Y + ENEMY_SPRITE_H + 8f,
+                viewportWidth * ENEMY_PLATFORM_X,
+                viewportHeight * ENEMY_PLATFORM_Y + ENEMY_SPRITE_H + 8f,
                 0.85f,
                 new Color(1f, 0.92f, 0.35f, 1f)
             ));
@@ -668,8 +669,8 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
             playerHitTimer = HIT_EFFECT_DURATION;
             popups.add(new DamagePopup(
                 "-" + playerDamage,
-                w * PLAYER_PLATFORM_X,
-                h * PLAYER_PLATFORM_Y + PLAYER_SPRITE_H + 8f,
+                viewportWidth * PLAYER_PLATFORM_X,
+                viewportHeight * PLAYER_PLATFORM_Y + PLAYER_SPRITE_H + 8f,
                 0.85f,
                 new Color(1f, 0.38f, 0.38f, 1f)
             ));
@@ -858,20 +859,23 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
         Gdx.gl.glClearColor(0.08f, 0.06f, 0.10f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
-        float w = Gdx.graphics.getWidth();
-        float h = Gdx.graphics.getHeight();
+        float viewportWidth = stage.getViewport().getWorldWidth();
+        float viewportHeight = stage.getViewport().getWorldHeight();
 
+        batch.setProjectionMatrix(stage.getCamera().combined);
         batch.begin();
         if (arenaBackgroundTexture != null) {
             batch.setColor(Color.WHITE);
-            batch.draw(arenaBackgroundTexture, 0f, 0f, w, h);
+            // Draw background to fill entire viewport
+            batch.draw(arenaBackgroundTexture, 0f, 0f, viewportWidth, viewportHeight);
         }
 
         // Emanazione appoggiata alla piattaforma in basso a sinistra + scatto/shake/flash
+        // Convert normalized positions to world coordinates
         float playerShakeX = computeShakeOffsetX(playerHitTimer);
         float playerLungeX = computeLungeOffsetX(playerLungeTimer, +1);
-        float playerDrawX = w * PLAYER_PLATFORM_X - PLAYER_SPRITE_W * 0.5f + playerShakeX + playerLungeX;
-        float playerDrawY = h * PLAYER_PLATFORM_Y;
+        float playerDrawX = viewportWidth * PLAYER_PLATFORM_X - PLAYER_SPRITE_W * 0.5f + playerShakeX + playerLungeX;
+        float playerDrawY = viewportHeight * PLAYER_PLATFORM_Y;
         batch.setColor(PLAYER_COLOR);
         batch.draw(whitePixelRegion, playerDrawX, playerDrawY, PLAYER_SPRITE_W, PLAYER_SPRITE_H);
         if (playerHitTimer > 0f) {
@@ -883,8 +887,8 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
         // Nemico appoggiato alla piattaforma in alto a destra + scatto/shake/flash/dissolvenza
         float enemyShakeX = computeShakeOffsetX(enemyHitTimer);
         float enemyLungeX = computeLungeOffsetX(enemyLungeTimer, -1);
-        float enemyDrawX = w * ENEMY_PLATFORM_X - ENEMY_SPRITE_W * 0.5f + enemyShakeX + enemyLungeX;
-        float enemyDrawY = h * ENEMY_PLATFORM_Y;
+        float enemyDrawX = viewportWidth * ENEMY_PLATFORM_X - ENEMY_SPRITE_W * 0.5f + enemyShakeX + enemyLungeX;
+        float enemyDrawY = viewportHeight * ENEMY_PLATFORM_Y;
         float enemyAlpha = controller.getDissolveAlpha();
         batch.setColor(ENEMY_COLOR.r, ENEMY_COLOR.g, ENEMY_COLOR.b, ENEMY_COLOR.a * enemyAlpha);
         batch.draw(whitePixelRegion, enemyDrawX, enemyDrawY, ENEMY_SPRITE_W, ENEMY_SPRITE_H);

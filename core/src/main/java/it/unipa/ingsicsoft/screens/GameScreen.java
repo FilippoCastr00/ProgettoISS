@@ -635,7 +635,8 @@ public class GameScreen extends ScreenAdapter {
             updateTransition(delta);
         } else if (!paused && !battleTransitionStarted) {
             inputHandler.handleInput(delta);
-            player.update(delta);
+            // inputHandler.handleInput already calls player.update() with movement state
+            // No need to call player.update() again here
             checkAirlockExit();
             checkGrassEncounter();
             if (feedbackTimer > 0f) {

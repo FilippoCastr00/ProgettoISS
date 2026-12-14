@@ -36,6 +36,8 @@ public class TransitionOverlay {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 
+        // Set the projection matrix to match the viewport dimensions
+        shapeRenderer.setProjectionMatrix(new com.badlogic.gdx.math.Matrix4().setToOrtho2D(0, 0, viewportWidth, viewportHeight));
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
         if (progress < 0.45f) {
             float flashPhase = progress / 0.45f;
