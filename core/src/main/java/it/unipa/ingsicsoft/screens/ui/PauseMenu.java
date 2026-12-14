@@ -62,7 +62,7 @@ public class PauseMenu {
         keyboardNavigator.clear();
         Table panel = newPanel("PAUSA");
 
-        addMenuButton(panel, "Riprendi", resume, "primary");
+        addMenuButton(panel, "Riprendi", resume, "default");
         addMenuButton(panel, "Salva", save, "default");
         addMenuButton(panel, "Impostazioni", settings, "default");
         addMenuButton(panel, "Torna al Menu Principale", backToMain, "default");
@@ -165,22 +165,6 @@ normal.focusedFontColor = new Color(1f, 0.94f, 0.70f, 1f);
         normal.overFontColor = new Color(1f, 0.92f, 0.60f, 1f);
         normal.downFontColor = Color.WHITE;
         s.add("default", normal);
-
-        // Bottone principale (Riprendi)
-        TextButton.TextButtonStyle primary = new TextButton.TextButtonStyle();
-        primary.up   = createButtonDrawable(new Color(0.85f, 0.62f, 0.20f, 1f), new Color(0.62f, 0.42f, 0.12f, 1f), GOLD_LIGHT);
-        primary.over = createButtonDrawable(new Color(0.98f, 0.75f, 0.30f, 1f), new Color(0.78f, 0.55f, 0.18f, 1f), Color.WHITE);
-        primary.down = createButtonDrawable(new Color(0.62f, 0.42f, 0.12f, 1f), new Color(0.50f, 0.33f, 0.08f, 1f), Color.WHITE);
-        primary.focused = createButtonDrawable(
-    new Color(1f, 0.86f, 0.45f, 1f),
-    new Color(0.92f, 0.70f, 0.25f, 1f),
-    Color.WHITE
-);
-primary.focusedFontColor = new Color(0.10f, 0.06f, 0.01f, 1f);
-        primary.font = buttonFont;
-        primary.fontColor = new Color(0.15f, 0.09f, 0.02f, 1f);
-        primary.overFontColor = new Color(0.10f, 0.06f, 0.01f, 1f);
-        s.add("primary", primary);
 
         return s;
     }
