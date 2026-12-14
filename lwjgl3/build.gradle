@@ -88,6 +88,16 @@ jar {
   }
 }
 
+tasks.register('runDebug', JavaExec) {
+    group = 'application'
+    description = 'Avvia Xeno-Mess in modalità Debug'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'it.unipa.ingsicsoft.lwjgl3.DebugLauncher'
+    if (org.gradle.internal.os.OperatingSystem.current().isMacOsX()) {
+        jvmArgs += ['-XstartOnFirstThread']
+    }
+}
+
 // Builds a JAR that only includes the files needed to run on macOS, not Windows or Linux.
 // The file size for a Mac-only JAR is about 7MB smaller than a cross-platform JAR.
 tasks.register("jarMac") {
