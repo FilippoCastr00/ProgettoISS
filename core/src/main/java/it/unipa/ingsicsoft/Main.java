@@ -46,10 +46,18 @@ public class Main extends Game {
     }
 
     /**
-     * Il dispose della vecchia schermata viene rimandato al frame successivo:
-     * setScreen() puo' essere chiamato dall'interno di render() o di un
-     * listener della schermata stessa, che non deve essere distrutta mentre
-     * sta ancora girando.
+     * Mostra una schermata "sopra" quella corrente (es. la battaglia) senza
+     * distruggere la corrente: chi ha aperto la nuova schermata ci ritornera'
+     * con setScreen(precedente), che a quel punto fara' il dispose della battaglia.
+     */
+    public void pushScreen(Screen overlay) {
+        super.setScreen(overlay);
+    }
+
+    /**
+     * Cambio schermata definitivo: la vecchia viene distrutta al frame
+     * successivo, perche' setScreen() puo' essere chiamato dall'interno del
+     * suo stesso render() o di un suo listener.
      */
     @Override
     public void setScreen(Screen screen) {

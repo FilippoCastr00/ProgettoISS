@@ -211,7 +211,7 @@ public class GameScreen extends ScreenAdapter {
         String biome = (zone != null && zone.getBiome() != null) ? zone.getBiome() : "kepler_red_grass";
         battleTransitionOverlay.start(() -> {
             battleTransitionStarted = false;
-            main.setScreen(new BattleScreen(main, GameScreen.this, biome));
+            main.pushScreen(new BattleScreen(main, GameScreen.this, biome));
         });
     }
 
