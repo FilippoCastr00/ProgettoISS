@@ -22,8 +22,8 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import it.unipa.ingsicsoft.Main;
 import it.unipa.ingsicsoft.commands.Command;
-import it.unipa.ingsicsoft.screens.states.MainMenuState;
-import it.unipa.ingsicsoft.screens.states.MenuState;
+import it.unipa.ingsicsoft.screens.screen_states.MainMenuState;
+import it.unipa.ingsicsoft.screens.screen_states.MenuState;
 import it.unipa.ingsicsoft.screens.ui.KeyboardNavigator;
 
 public class Menu extends ScreenAdapter {

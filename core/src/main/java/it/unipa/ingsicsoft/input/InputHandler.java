@@ -6,9 +6,15 @@ import it.unipa.ingsicsoft.entities.Player;
 
 public class InputHandler {
     private final Player player;
+    private final Runnable onInteract;
 
     public InputHandler(Player player) {
+        this(player, null);
+    }
+
+    public InputHandler(Player player, Runnable onInteract) {
         this.player = player;
+        this.onInteract = onInteract;
     }
 
     public void handleInput(float delta) {
@@ -30,7 +36,6 @@ public class InputHandler {
             dy -= 1f;
         }
 
-        // Normalizza la diagonale così in diagonale non vai più veloce
         if (dx != 0f && dy != 0f) {
             float invSqrt2 = 0.70710678f;
             dx *= invSqrt2;
@@ -39,5 +44,9 @@ public class InputHandler {
 
         float speed = player.getSpeed();
         player.move(dx * speed * delta, dy * speed * delta);
+
+        if (onInteract != null && (Gdx.input.isKeyJustPressed(Input.Keys.E) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE))) {
+            onInteract.run();
+        }
     }
 }

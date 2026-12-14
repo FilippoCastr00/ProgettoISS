@@ -1,4 +1,4 @@
-package it.unipa.ingsicsoft.screens.states;
+package it.unipa.ingsicsoft.screens.screen_states;
 
 import it.unipa.ingsicsoft.screens.Menu;
 
