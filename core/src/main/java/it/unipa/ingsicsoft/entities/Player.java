@@ -51,6 +51,7 @@ public class Player implements DepthRenderable {
     private static final int LEFT_NUM_FRAMES = 8;
     private static final int RIGHT_NUM_FRAMES = 8;
 
+
     private final Vector2 position;
     private final Texture texture;
     private final TextureRegion[] allFrames;
@@ -114,6 +115,18 @@ public class Player implements DepthRenderable {
 
     public float getSpeed() { return speed; }
     public void setSpeed(float speed) { this.speed = Math.max(0f, speed); }
+    
+    public float getCurrentSpeed() {
+        return speed;
+    }
+    
+    public void setSpeedMultiplier(float multiplier) {
+        this.speed = DEFAULT_SPEED * Math.max(0f, multiplier);
+    }
+    
+    public boolean isRunning() {
+        return speed > DEFAULT_SPEED * 1.5f;
+    }
 
     /**
      * Moves the player, resolving collisions only against the registered obstacles.
@@ -193,6 +206,7 @@ public class Player implements DepthRenderable {
                 }
                 
                 currentFrame = currentDirectionFrames[(currentPos + 1) % currentDirectionFrames.length];
+                                currentFrame = currentDirectionFrames[(currentPos + 1) % currentDirectionFrames.length];
                 animationTimer -= 0.2f; // Keep steady rhythm
             }
         } else {

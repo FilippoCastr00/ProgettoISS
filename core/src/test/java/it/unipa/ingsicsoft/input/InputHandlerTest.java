@@ -17,7 +17,7 @@ public class InputHandlerTest {
     @Before
     public void setUp() {
         mockPlayer = mock(Player.class);
-        when(mockPlayer.getSpeed()).thenReturn(240f);
+        when(mockPlayer.getCurrentSpeed()).thenReturn(240f);
 
         mockInput = mock(Input.class);
         Gdx.input = mockInput;

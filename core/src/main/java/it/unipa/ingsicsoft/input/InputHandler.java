@@ -20,6 +20,10 @@ public class InputHandler {
     public void handleInput(float delta) {
         if (player == null) return;
 
+        // Check for Shift key to toggle between walking and running
+        boolean isRunning = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
+        player.setSpeedMultiplier(isRunning ? 2.0f : 1.0f);
+
         float dx = 0f;
         float dy = 0f;
 
@@ -45,7 +49,7 @@ public class InputHandler {
             dy *= invSqrt2;
         }
 
-        float speed = player.getSpeed();
+        float speed = player.getCurrentSpeed();
         player.move(dx * speed * delta, dy * speed * delta);
         
         // Update animation with movement state - pass dx and dy as moveX and moveY
