@@ -91,6 +91,7 @@ public class GameScreen extends ScreenAdapter {
     private final List<Rectangle> collisionObstacles = new ArrayList<>();
     private final List<Interactable> interactables = new ArrayList<>();
     private final Set<String> collectedKeys = new HashSet<>();
+    private Integer emanationCurrentHp = null;
     private boolean debugBoxes = false;
 
     private String currentMapPath = DEFAULT_MAP_PATH;
@@ -148,6 +149,10 @@ public class GameScreen extends ScreenAdapter {
                 for (String k : savedKeys.split(",")) {
                     if (!k.isBlank()) collectedKeys.add(k.trim());
                 }
+            }
+            int savedHp = main.getSaveData().getInteger("emanationHp", -1);
+            if (savedHp > 0) {
+                emanationCurrentHp = savedHp;
             }
         }
 
@@ -211,7 +216,14 @@ public class GameScreen extends ScreenAdapter {
         String biome = (zone != null && zone.getBiome() != null) ? zone.getBiome() : "kepler_red_grass";
         battleTransitionOverlay.start(() -> {
             battleTransitionStarted = false;
-            main.pushScreen(new BattleScreen(main, GameScreen.this, biome));
+            BattleScreen battleScreen = new BattleScreen(
+                main,
+                GameScreen.this,
+                biome,
+                emanationCurrentHp,
+                newHp -> emanationCurrentHp = newHp
+            );
+            main.pushScreen(battleScreen);
         });
     }
 
@@ -812,6 +824,9 @@ public class GameScreen extends ScreenAdapter {
         main.getSaveData().putFloat("playerX", player.getPosition().x);
         main.getSaveData().putFloat("playerY", player.getPosition().y);
         main.getSaveData().putString("collectedKeys", String.join(",", collectedKeys));
+        if (emanationCurrentHp != null) {
+            main.getSaveData().putInteger("emanationHp", emanationCurrentHp);
+        }
         main.getSaveData().flush();
         Gdx.app.log("Game", logTag);
     }

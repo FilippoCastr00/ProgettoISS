@@ -35,6 +35,7 @@ import it.unipa.ingsicsoft.battle.model.Move;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 public class BattleScreen extends ScreenAdapter implements BattleObserver {
     private static final String FIRST_ZONE_BG_PATH = "battle_screens/battle_screen_first_zone.jpeg";
@@ -98,6 +99,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     private final Game game;
     private final Screen previousScreen;
     private final String biome;
+    private final IntConsumer onPlayerHpUpdated;
     private final BattleController controller;
 
     private Stage stage;
@@ -156,11 +158,25 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     private boolean disposed = false;
 
     public BattleScreen(Game game, Screen previousScreen, String biome) {
+        this(game, previousScreen, biome, null, null);
+    }
+
+    public BattleScreen(
+        Game game,
+        Screen previousScreen,
+        String biome,
+        Integer initialPlayerHp,
+        IntConsumer onPlayerHpUpdated
+    ) {
         this.game = game;
         this.previousScreen = previousScreen;
         this.biome = biome != null ? biome : "kepler_red_grass";
+        this.onPlayerHpUpdated = onPlayerHpUpdated;
 
         Creature player = AlienCreatureFactory.createProtagonistEmanation();
+        if (initialPlayerHp != null && initialPlayerHp > 0) {
+            player.setCurrentHp(initialPlayerHp);
+        }
         Creature enemy = AlienCreatureFactory.createWildAlien(this.biome);
         Move dissolveMove = AlienCreatureFactory.createDissolveMove();
 
@@ -171,6 +187,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
 
         this.controller = new BattleController(player, enemy, dissolveMove);
         this.controller.addObserver(this);
+        notifyExternalPlayerHp();
     }
 
     @Override
@@ -505,6 +522,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
 
         potionCount--;
         lastKnownPlayerHp = p.getCurrentHp();
+        notifyExternalPlayerHp();
 
         refreshInventoryLabel();
         refreshStatusUi(false);
@@ -555,6 +573,12 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     private void passTurnToEnemy() {
         updateButtonsState(false);
         controller.startEnemyTurn();
+    }
+
+    private void notifyExternalPlayerHp() {
+        if (onPlayerHpUpdated != null && controller != null && controller.getPlayerCreature() != null) {
+            onPlayerHpUpdated.accept(controller.getPlayerCreature().getCurrentHp());
+        }
     }
 
     private void updateCommandPanelVisibility() {
@@ -880,6 +904,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     private void switchToPreviousScreenOnce() {
         if (screenSwitched) return;
         screenSwitched = true;
+        notifyExternalPlayerHp();
         if (Gdx.input.getInputProcessor() == stage) {
             Gdx.input.setInputProcessor(null);
         }
@@ -921,6 +946,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
 
         lastKnownPlayerHp = newPlayerHp;
         lastKnownEnemyHp = newEnemyHp;
+        notifyExternalPlayerHp();
 
         if (playerDamage > 0 || enemyDamage > 0) {
             triggerAttackVisuals(playerDamage, enemyDamage);
@@ -946,6 +972,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     @Override
     public void onBattleFinished(boolean playerWon) {
         if (disposed) return;
+        notifyExternalPlayerHp();
         applyBattleEndedUi();
     }
 

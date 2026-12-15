@@ -83,9 +83,14 @@ public class Creature {
         return currentHp;
     }
 
+    public void setCurrentHp(int hp) {
+        this.currentHp = Math.max(0, Math.min(this.maxHp, hp));
+    }
+
     public List<Move> getMoves() {
         return Collections.unmodifiableList(moves);
     }
+
     public int cureHp(int amount) {
         if (amount <= 0 || currentHp <= 0 || currentHp >= maxHp) {
             return 0;
