@@ -86,4 +86,12 @@ public class Creature {
     public List<Move> getMoves() {
         return Collections.unmodifiableList(moves);
     }
+    public int cureHp(int amount) {
+        if (amount <= 0 || currentHp <= 0 || currentHp >= maxHp) {
+            return 0;
+        }
+        int before = this.currentHp;
+        this.currentHp = Math.min(this.maxHp, this.currentHp + amount);
+        return this.currentHp - before;
+    }
 }

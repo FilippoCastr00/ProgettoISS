@@ -24,18 +24,14 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
-import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import it.unipa.ingsicsoft.battle.BattleController;
 import it.unipa.ingsicsoft.battle.BattleObserver;
-import it.unipa.ingsicsoft.battle.battle_command.BattleCommand;
 import it.unipa.ingsicsoft.battle.battle_command.UseDissolveCommand;
 import it.unipa.ingsicsoft.battle.battle_command.UseMoveCommand;
 import it.unipa.ingsicsoft.battle.battle_factory.AlienCreatureFactory;
 import it.unipa.ingsicsoft.battle.model.Creature;
 import it.unipa.ingsicsoft.battle.model.Move;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -486,6 +482,8 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
 
     private void usePotion() {
         Creature p = controller.getPlayerCreature();
+        Gdx.app.log("DEBUG_CURA", "Prima: hp=" + p.getCurrentHp() + ", maxHp=" + p.getMaxHp() + ", pozioni=" + potionCount);
+
         if (potionCount <= 0 || p.getCurrentHp() >= p.getMaxHp()) {
             if (messageLabel != null) {
                 messageLabel.setText(potionCount <= 0
@@ -494,52 +492,39 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
             }
             return;
         }
+
+        int healed = p.cureHp(POTION_HEAL_AMOUNT);
+        Gdx.app.log("DEBUG_CURA", "Curati=" + healed + ", Dopo: hp=" + p.getCurrentHp());
+
+        if (healed <= 0) {
+            if (messageLabel != null) {
+                messageLabel.setText("Impossibile applicare la cura!");
+            }
+            return;
+        }
+
         potionCount--;
-        int beforeHp = p.getCurrentHp();
-        int afterHp = Math.min(p.getMaxHp(), beforeHp + POTION_HEAL_AMOUNT);
-        tryHealCreature(p, afterHp);
+        lastKnownPlayerHp = p.getCurrentHp();
+
         refreshInventoryLabel();
         refreshStatusUi(false);
 
-        int healed = Math.max(0, p.getCurrentHp() - beforeHp);
         float viewportWidth = stage.getViewport().getWorldWidth();
         float viewportHeight = stage.getViewport().getWorldHeight();
-        if (healed > 0) {
-            popups.add(new DamagePopup(
-                "+" + healed,
-                viewportWidth * PLAYER_PLATFORM_X,
-                viewportHeight * PLAYER_PLATFORM_Y + PLAYER_SPRITE_H + 8f,
-                0.85f,
-                new Color(0.35f, 1f, 0.55f, 1f)
-            ));
-        }
+        popups.add(new DamagePopup(
+            "+" + healed,
+            viewportWidth * PLAYER_PLATFORM_X,
+            viewportHeight * PLAYER_PLATFORM_Y + PLAYER_SPRITE_H + 8f,
+            0.85f,
+            new Color(0.35f, 1f, 0.55f, 1f)
+        ));
 
         menuMode = CommandMenuMode.MAIN;
         updateCommandPanelVisibility();
         if (messageLabel != null) {
-            messageLabel.setText("Hai usato una cura.");
+            messageLabel.setText("Hai usato una cura (+" + healed + " HP).");
         }
         passTurnToEnemy();
-    }
-
-    private void tryHealCreature(Creature creature, int targetHp) {
-        try {
-            Method healMethod = Creature.class.getMethod("heal", int.class);
-            int delta = Math.max(0, targetHp - creature.getCurrentHp());
-            healMethod.invoke(creature, delta);
-            return;
-        } catch (ReflectiveOperationException ignored) {
-        }
-
-        for (String fieldName : new String[] { "currentHp", "hp" }) {
-            try {
-                Field f = Creature.class.getDeclaredField(fieldName);
-                f.setAccessible(true);
-                f.setInt(creature, targetHp);
-                return;
-            } catch (ReflectiveOperationException ignored) {
-            }
-        }
     }
 
     private void handleFleeAttempt() {
@@ -569,31 +554,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
 
     private void passTurnToEnemy() {
         updateButtonsState(false);
-        trySetEnemyTurnState();
-    }
-
-    private void trySetEnemyTurnState() {
-        try {
-            Method forceEnemy = BattleController.class.getMethod("startEnemyTurn");
-            forceEnemy.invoke(controller);
-            return;
-        } catch (ReflectiveOperationException ignored) {
-        }
-
-        try {
-            Field stateField = BattleController.class.getDeclaredField("state");
-            stateField.setAccessible(true);
-            stateField.set(controller, BattleController.BattleState.ENEMY_TURN);
-            onStateChanged(BattleController.BattleState.ENEMY_TURN);
-            return;
-        } catch (ReflectiveOperationException ignored) {
-        }
-
-        try {
-            Method submit = BattleController.class.getMethod("submitCommand", BattleCommand.class);
-            submit.invoke(controller, new Object[] { null });
-        } catch (ReflectiveOperationException ignored) {
-        }
+        controller.startEnemyTurn();
     }
 
     private void updateCommandPanelVisibility() {

@@ -30,6 +30,7 @@ public class BattleController {
     private float stateTimer = 0f;
     private float dissolveProgress = 0f;
     private boolean playerWon = false;
+    private boolean battleFinishedNotified = false;
 
     public BattleController(Creature playerCreature, Creature enemyCreature, Move dissolveMove) {
         this.playerCreature = playerCreature;
@@ -48,6 +49,10 @@ public class BattleController {
     public void submitCommand(BattleCommand command) {
         if (command == null) return;
         command.execute(this);
+    }
+
+    public void startEnemyTurn() {
+        setState(BattleState.ENEMY_TURN);
     }
 
     public void update(float delta) {
@@ -77,7 +82,8 @@ public class BattleController {
                 break;
 
             case BATTLE_END:
-                if (stateTimer >= 1.4f) {
+                if (stateTimer >= 1.4f && !battleFinishedNotified) {
+                    battleFinishedNotified = true;
                     for (BattleObserver obs : observers) {
                         obs.onBattleFinished(playerWon);
                     }
@@ -143,6 +149,9 @@ public class BattleController {
     private void setState(BattleState newState) {
         this.state = newState;
         this.stateTimer = 0f;
+        if (newState != BattleState.BATTLE_END) {
+            this.battleFinishedNotified = false;
+        }
         for (BattleObserver obs : observers) {
             obs.onStateChanged(newState);
         }

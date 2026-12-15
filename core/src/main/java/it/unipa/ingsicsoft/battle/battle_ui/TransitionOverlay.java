@@ -1,13 +1,14 @@
 package it.unipa.ingsicsoft.battle.battle_ui;
 
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
 
 public class TransitionOverlay {
     private final ShapeRenderer shapeRenderer = new ShapeRenderer();
+    private final Matrix4 projectionMatrix = new Matrix4();
     private boolean active = false;
     private float elapsed = 0f;
     private final float duration;
@@ -37,7 +38,8 @@ public class TransitionOverlay {
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 
         // Set the projection matrix to match the viewport dimensions
-        shapeRenderer.setProjectionMatrix(new com.badlogic.gdx.math.Matrix4().setToOrtho2D(0, 0, viewportWidth, viewportHeight));
+        projectionMatrix.setToOrtho2D(0, 0, viewportWidth, viewportHeight);
+        shapeRenderer.setProjectionMatrix(projectionMatrix);
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
         if (progress < 0.45f) {
             float flashPhase = progress / 0.45f;
