@@ -110,6 +110,7 @@ public class GameScreen extends ScreenAdapter {
     private int pendingSpawnTileX = SPAWN_TILE_X;
     private int pendingSpawnTileY = SPAWN_TILE_Y;
     private boolean pendingAutoSave = false;
+    private Runnable pendingFadeOutAction = null;
 
     private String feedbackMessage = null;
     private float feedbackTimer = 0f;
@@ -221,9 +222,26 @@ public class GameScreen extends ScreenAdapter {
                 GameScreen.this,
                 biome,
                 emanationCurrentHp,
-                newHp -> emanationCurrentHp = newHp
+                newHp -> emanationCurrentHp = newHp,
+                this::handleBattleFinished
             );
             main.pushScreen(battleScreen);
+        });
+    }
+
+    private void handleBattleFinished(boolean playerWon) {
+        if (playerWon) {
+            return;
+        }
+
+        // Avvia una transizione sfumata verso il nero prima di ripristinare HP e riportare al laboratorio
+        startFadeAction(() -> {
+            emanationCurrentHp = null;
+            setupMap(DEFAULT_MAP_PATH, true, SPAWN_TILE_X, SPAWN_TILE_Y);
+            if (encounterSystem != null) {
+                encounterSystem.resetLastTile();
+            }
+            showFeedback("L'Emanazione ha esaurito l'energia: ritorno al laboratorio.");
         });
     }
 
@@ -551,8 +569,18 @@ public class GameScreen extends ScreenAdapter {
         this.pendingSpawnTileX = targetTileX;
         this.pendingSpawnTileY = targetTileY;
         this.pendingAutoSave = autoSave;
+        this.pendingFadeOutAction = null;
         this.transitionPhase = TransitionPhase.FADE_OUT;
         this.transitionAlpha = Math.max(0f, transitionAlpha);
+    }
+
+    private void startFadeAction(Runnable actionAtBlackScreen) {
+        if (battleTransitionStarted) return;
+        this.pendingMapPath = null;
+        this.pendingAutoSave = false;
+        this.pendingFadeOutAction = actionAtBlackScreen;
+        this.transitionPhase = TransitionPhase.FADE_OUT;
+        this.transitionAlpha = Math.max(transitionAlpha, 0.35f);
     }
 
     private void updateTransition(float delta) {
@@ -561,13 +589,19 @@ public class GameScreen extends ScreenAdapter {
         if (transitionPhase == TransitionPhase.FADE_OUT) {
             transitionAlpha = Math.min(1f, transitionAlpha + FADE_SPEED * delta);
             if (transitionAlpha >= 1f) {
-                String nextMap = (pendingMapPath != null) ? pendingMapPath : OUTSIDE_MAP_PATH;
-                setupMap(nextMap, true, pendingSpawnTileX, pendingSpawnTileY);
-                if (pendingAutoSave) {
-                    autoSaveGame();
+                if (pendingFadeOutAction != null) {
+                    Runnable action = pendingFadeOutAction;
+                    pendingFadeOutAction = null;
+                    action.run();
+                } else {
+                    String nextMap = (pendingMapPath != null) ? pendingMapPath : OUTSIDE_MAP_PATH;
+                    setupMap(nextMap, true, pendingSpawnTileX, pendingSpawnTileY);
+                    if (pendingAutoSave) {
+                        autoSaveGame();
+                    }
+                    pendingMapPath = null;
+                    pendingAutoSave = false;
                 }
-                pendingMapPath = null;
-                pendingAutoSave = false;
                 transitionPhase = TransitionPhase.FADE_IN;
             }
         } else if (transitionPhase == TransitionPhase.FADE_IN) {

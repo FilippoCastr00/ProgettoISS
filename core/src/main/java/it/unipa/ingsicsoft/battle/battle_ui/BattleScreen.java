@@ -35,6 +35,7 @@ import it.unipa.ingsicsoft.battle.model.Move;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 public class BattleScreen extends ScreenAdapter implements BattleObserver {
@@ -100,6 +101,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     private final Screen previousScreen;
     private final String biome;
     private final IntConsumer onPlayerHpUpdated;
+    private final Consumer<Boolean> onBattleFinishedCallback;
     private final BattleController controller;
 
     private Stage stage;
@@ -158,7 +160,7 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
     private boolean disposed = false;
 
     public BattleScreen(Game game, Screen previousScreen, String biome) {
-        this(game, previousScreen, biome, null, null);
+        this(game, previousScreen, biome, null, null, null);
     }
 
     public BattleScreen(
@@ -168,10 +170,22 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
         Integer initialPlayerHp,
         IntConsumer onPlayerHpUpdated
     ) {
+        this(game, previousScreen, biome, initialPlayerHp, onPlayerHpUpdated, null);
+    }
+
+    public BattleScreen(
+        Game game,
+        Screen previousScreen,
+        String biome,
+        Integer initialPlayerHp,
+        IntConsumer onPlayerHpUpdated,
+        Consumer<Boolean> onBattleFinishedCallback
+    ) {
         this.game = game;
         this.previousScreen = previousScreen;
         this.biome = biome != null ? biome : "kepler_red_grass";
         this.onPlayerHpUpdated = onPlayerHpUpdated;
+        this.onBattleFinishedCallback = onBattleFinishedCallback;
 
         Creature player = AlienCreatureFactory.createProtagonistEmanation();
         if (initialPlayerHp != null && initialPlayerHp > 0) {
@@ -905,6 +919,9 @@ public class BattleScreen extends ScreenAdapter implements BattleObserver {
         if (screenSwitched) return;
         screenSwitched = true;
         notifyExternalPlayerHp();
+        if (onBattleFinishedCallback != null && controller != null) {
+            onBattleFinishedCallback.accept(!controller.getPlayerCreature().isDefeated());
+        }
         if (Gdx.input.getInputProcessor() == stage) {
             Gdx.input.setInputProcessor(null);
         }
